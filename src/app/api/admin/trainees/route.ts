@@ -23,7 +23,18 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ trainees: data || [] });
+    // قائمة المتدربين المطلوبين (إن وُجد الجدول)
+    const { data: roster, error: rosterError } = await supabase
+      .from("roster")
+      .select("national_id, name_ar, group_name")
+      .order("group_name", { ascending: true })
+      .order("name_ar", { ascending: true });
+
+    return NextResponse.json({
+      trainees: data || [],
+      roster: rosterError ? [] : roster || [],
+      rosterEnabled: !rosterError && (roster || []).length > 0,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "خطأ في الخادم";
     return NextResponse.json({ error: message }, { status: 500 });

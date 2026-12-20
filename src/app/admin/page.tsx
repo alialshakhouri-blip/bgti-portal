@@ -46,7 +46,17 @@ interface Trainee {
   certificates: Certificate[];
 }
 
+interface RosterItem {
+  national_id: string;
+  name_ar: string;
+  group_name: string | null;
+}
+
 export default function AdminDashboardPage() {
+  const [roster, setRoster] = useState<RosterItem[]>([]);
+  const [rosterEnabled, setRosterEnabled] = useState(false);
+  const [view, setView] = useState<"sent" | "missing">("sent");
+  const [copied, setCopied] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
@@ -84,7 +94,14 @@ export default function AdminDashboardPage() {
         setFetchError(data.error || "تعذر جلب البيانات.");
         return;
       }
-      setTrainees(data.trainees || []);
+      const list: RosterItem[] = data.roster || [];
+      const enabled = Boolean(data.rosterEnabled);
+      setRoster(list);
+      setRosterEnabled(enabled);
+      // عند وجود القائمة: لا يظهر إلا المتدربون المطلوبون
+      const ids = new Set(list.map((r) => r.national_id));
+      const all: Trainee[] = data.trainees || [];
+      setTrainees(enabled ? all.filter((t) => ids.has(t.national_id)) : all);
     } catch {
       setFetchError("تعذر الاتصال بالخادم.");
     } finally {
@@ -265,6 +282,36 @@ export default function AdminDashboardPage() {
     });
   }, [trainees, search, statusFilter]);
 
+  const missing = useMemo(() => {
+    if (!rosterEnabled) return [];
+    const sent = new Set(trainees.map((t) => t.national_id));
+    const q = search.trim().toLowerCase();
+    return roster.filter(
+      (r) =>
+        !sent.has(r.national_id) &&
+        (!q ||
+          r.national_id.includes(q) ||
+          r.name_ar.toLowerCase().includes(q) ||
+          (r.group_name || "").toLowerCase().includes(q))
+    );
+  }, [roster, trainees, rosterEnabled, search]);
+
+  const missingAll = useMemo(() => {
+    const sent = new Set(trainees.map((t) => t.national_id));
+    return roster.filter((r) => !sent.has(r.national_id));
+  }, [roster, trainees]);
+
+  const copyMissing = async () => {
+    const text = missingAll.map((r) => `${r.name_ar}\t${r.national_id}`).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert("تعذر النسخ.");
+    }
+  };
+
   const stats = useMemo(() => {
     const totalCerts = trainees.reduce(
       (sum, t) => sum + (t.certificates?.length || 0),
@@ -440,6 +487,63 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
+        {/* قائمة المطلوبين: من أرسل ومن لم يرسل */}
+        {rosterEnabled && (
+          <div className="bg-white rounded-2xl border border-gold-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-obsidian-900">
+                  تسليم الشهادات — شركة ساينوبك العاشرة
+                </h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  أرسل{" "}
+                  <strong className="text-emerald-700">
+                    {roster.length - missingAll.length}
+                  </strong>{" "}
+                  من {roster.length} — لم يرسل{" "}
+                  <strong className="text-red-600">{missingAll.length}</strong>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setView(view === "missing" ? "sent" : "missing")}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition ${
+                    view === "missing"
+                      ? "bg-red-600 text-white border-red-600"
+                      : "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  <span>
+                    {view === "missing"
+                      ? "الرجوع لمن أرسل"
+                      : `من لم يرسل (${missingAll.length})`}
+                  </span>
+                </button>
+                <a
+                  href="/api/admin/export-roster"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition shadow-sm"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>تنزيل Excel (من أرسل ومن لم يرسل)</span>
+                </a>
+              </div>
+            </div>
+            <div className="h-2.5 rounded-full bg-red-100 overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 transition-all"
+                style={{
+                  width: `${
+                    roster.length
+                      ? ((roster.length - missingAll.length) / roster.length) * 100
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-white rounded-2xl border border-gray-200 p-4 flex items-center gap-3">
@@ -526,8 +630,61 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
+        {/* من لم يرسل */}
+        {rosterEnabled && view === "missing" && (
+          <div className="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-red-50 border-b border-red-100">
+              <h3 className="text-sm font-bold text-red-700">
+                لم يرسلوا الشهادات ({missing.length})
+              </h3>
+              <button
+                onClick={copyMissing}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-200 bg-white text-red-700 hover:bg-red-100"
+              >
+                {copied ? "تم النسخ ✓" : "نسخ الأسماء والهويات"}
+              </button>
+            </div>
+            {missing.length === 0 ? (
+              <div className="p-10 text-center text-emerald-700 text-sm font-semibold">
+                الجميع أرسل شهاداته 🎉
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-right">
+                  <thead className="bg-gray-50 border-b border-gray-200 text-xs text-gray-600">
+                    <tr>
+                      <th className="py-3 px-4 font-bold">#</th>
+                      <th className="py-3 px-4 font-bold">الاسم</th>
+                      <th className="py-3 px-4 font-bold">رقم الهوية</th>
+                      <th className="py-3 px-4 font-bold">المجموعة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {missing.map((r, i) => (
+                      <tr key={r.national_id} className="hover:bg-gray-50/70">
+                        <td className="py-3 px-4 text-gray-500">{i + 1}</td>
+                        <td className="py-3 px-4 font-semibold text-obsidian-900">
+                          {r.name_ar}
+                        </td>
+                        <td className="py-3 px-4 font-mono" dir="ltr">
+                          {r.national_id}
+                        </td>
+                        <td className="py-3 px-4 text-gray-600">{r.group_name}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Table */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div
+          className={`bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden ${
+            rosterEnabled && view === "missing" ? "hidden" : ""
+          }`}
+        >
           {fetchError ? (
             <div className="p-8 text-center text-red-600 text-sm">{fetchError}</div>
           ) : loading && trainees.length === 0 ? (

@@ -1,0 +1,125 @@
+import { NextRequest, NextResponse } from "next/server";
+import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
+import { normalizeDigits } from "@/lib/utils";
+
+interface FileRef {
+  path: string;
+  name: string;
+}
+
+function validRef(ref: unknown, nationalId: string): ref is FileRef {
+  if (!ref || typeof ref !== "object") return false;
+  const r = ref as FileRef;
+  return (
+    typeof r.path === "string" &&
+    typeof r.name === "string" &&
+    r.path.startsWith(`${nationalId}/`) &&
+    !r.path.includes("..") &&
+    r.name.length > 0
+  );
+}
+
+// يستقبل بيانات صغيرة (JSON) فقط — الملفات رُفعت مسبقاً مباشرة إلى Supabase.
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+
+    const nationalId = normalizeDigits(String(body?.national_id || "")).replace(/\D/g, "");
+    const traineeNameAr = String(body?.trainee_name_ar || "").trim();
+    const traineeNameEn = String(body?.trainee_name_en || "").trim();
+    const phone = normalizeDigits(String(body?.phone || ""));
+    const companyName = "Sinopec";
+
+    if (!/^[12]\d{9}$/.test(nationalId)) {
+      return NextResponse.json(
+        { error: "رقم الهوية الوطنية يجب أن يتكون من 10 أرقام صحيحة." },
+        { status: 400 }
+      );
+    }
+    if (traineeNameAr.length < 3) {
+      return NextResponse.json({ error: "يرجى إدخال الاسم الكامل بالعربية." }, { status: 400 });
+    }
+
+    const idFile = body?.id_file;
+    const certs: unknown[] = Array.isArray(body?.certs) ? body.certs : [];
+    if (!validRef(idFile, nationalId)) {
+      return NextResponse.json({ error: "ملف الهوية غير صالح." }, { status: 400 });
+    }
+    if (certs.length === 0 || !certs.every((c) => validRef(c, nationalId))) {
+      return NextResponse.json({ error: "ملفات الشهادات غير صالحة." }, { status: 400 });
+    }
+    const certRefs = certs as FileRef[];
+
+    const supabase = getSupabaseAdmin();
+
+    // تأكد أن الملفات رُفعت فعلاً
+    const { data: listed, error: listError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .list(nationalId, { limit: 1000 });
+    if (listError) {
+      console.error("List error:", listError);
+      return NextResponse.json({ error: "تعذر التحقق من الملفات المرفوعة." }, { status: 500 });
+    }
+    const existing = new Set((listed || []).map((f) => `${nationalId}/${f.name}`));
+    for (const ref of [idFile, ...certRefs]) {
+      if (!existing.has(ref.path)) {
+        return NextResponse.json(
+          { error: "لم يكتمل رفع أحد الملفات. أعد المحاولة." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const { data: trainee, error: traineeError } = await supabase
+      .from("trainees")
+      .upsert(
+        {
+          national_id: nationalId,
+          company_name: companyName,
+          trainee_name_ar: traineeNameAr,
+          trainee_name_en: traineeNameEn || null,
+          phone: phone || null,
+          national_id_file_path: idFile.path,
+          national_id_file_name: idFile.name,
+          status: "pending",
+        },
+        { onConflict: "national_id" }
+      )
+      .select("id")
+      .single();
+
+    if (traineeError || !trainee) {
+      console.error("Trainee upsert error:", traineeError);
+      return NextResponse.json(
+        { error: "تعذر حفظ بيانات المتدرب في قاعدة البيانات." },
+        { status: 500 }
+      );
+    }
+
+    const rows = certRefs.map((c, i) => ({
+      trainee_id: trainee.id,
+      course_name: c.name.replace(/\.[^.]+$/, "").slice(0, 120) || `شهادة ${i + 1}`,
+      certificate_number: null,
+      file_path: c.path,
+      file_name: c.name,
+    }));
+
+    const { error: certsError } = await supabase.from("certificates").insert(rows);
+    if (certsError) {
+      console.error("Certs insert error:", certsError);
+      return NextResponse.json(
+        { error: "تعذر تسجيل الشهادات في قاعدة البيانات." },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      national_id: nationalId,
+      certificates_count: rows.length,
+    });
+  } catch (err) {
+    console.error("Submit error:", err);
+    return NextResponse.json({ error: "حدث خطأ غير متوقع. حاول مرة أخرى." }, { status: 500 });
+  }
+}

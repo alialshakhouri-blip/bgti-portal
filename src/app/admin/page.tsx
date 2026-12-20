@@ -60,6 +60,7 @@ export default function AdminDashboardPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedTrainee, setSelectedTrainee] = useState<Trainee | null>(null);
   const [downloadingZip, setDownloadingZip] = useState(false);
+  const [zipProgress, setZipProgress] = useState("");
 
   const checkAuth = useCallback(async () => {
     try {
@@ -165,14 +166,73 @@ export default function AdminDashboardPage() {
   };
 
   const handleDownloadZip = async () => {
+    // يبني الـ ZIP داخل المتصفح: الملفات تُنزَّل مباشرة من Supabase بروابط موقّعة
+    // (بدون المرور بحدود الحجم والوقت في Vercel)، وتُصدَّر المتدربين الظاهرين حالياً.
+    const list = filtered;
+    if (list.length === 0) return;
     setDownloadingZip(true);
+    setZipProgress("جاري التجهيز...");
     try {
-      const res = await fetch("/api/admin/export-zip");
-      if (!res.ok) {
-        alert("تعذر إنشاء الملف المضغوط.");
-        return;
+      const JSZip = (await import("jszip")).default;
+      const zip = new JSZip();
+
+      type Job = { path: string; zipName: string };
+      const jobs: Job[] = [];
+      for (const t of list) {
+        const safeName = (t.trainee_name_ar || "").replace(/[\\/:*?"<>|]/g, "-").trim();
+        const dir = `${t.national_id}${safeName ? " - " + safeName : ""}`;
+        if (t.national_id_file_path) {
+          const ext = t.national_id_file_path.split(".").pop() || "bin";
+          jobs.push({
+            path: t.national_id_file_path,
+            zipName: `${dir}/الهوية الوطنية.${ext}`,
+          });
+        }
+        (t.certificates || []).forEach((c, i) => {
+          const ext = c.file_path.split(".").pop() || "bin";
+          jobs.push({ path: c.file_path, zipName: `${dir}/شهادة ${i + 1}.${ext}` });
+        });
       }
-      const blob = await res.blob();
+
+      // روابط التنزيل على دفعات
+      const urlMap = new Map<string, string>();
+      for (let i = 0; i < jobs.length; i += 100) {
+        const chunk = jobs.slice(i, i + 100).map((j) => j.path);
+        const res = await fetch("/api/admin/signed-urls", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paths: chunk }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "تعذر تجهيز الروابط.");
+        for (const item of data.urls as { path: string; url: string }[]) {
+          urlMap.set(item.path, item.url);
+        }
+      }
+
+      let done = 0;
+      let failed = 0;
+      const queue = [...jobs];
+      const worker = async () => {
+        while (queue.length > 0) {
+          const job = queue.shift()!;
+          const url = urlMap.get(job.path);
+          try {
+            if (!url) throw new Error("no url");
+            const r = await fetch(url);
+            if (!r.ok) throw new Error(String(r.status));
+            zip.file(job.zipName, await r.blob());
+          } catch {
+            failed++;
+          }
+          done++;
+          setZipProgress(`جاري تنزيل الملفات ${done} / ${jobs.length}`);
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+
+      setZipProgress("جاري الضغط...");
+      const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -180,9 +240,13 @@ export default function AdminDashboardPage() {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      if (failed > 0) alert(`تم التنزيل، لكن تعذر تنزيل ${failed} ملف.`);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "تعذر إنشاء الملف المضغوط.");
     } finally {
       setDownloadingZip(false);
+      setZipProgress("");
     }
   };
 
@@ -369,7 +433,7 @@ export default function AdminDashboardPage() {
               )}
               <span>
                 {downloadingZip
-                  ? "جاري تجهيز الملف المضغوط..."
+                  ? zipProgress || "جاري تجهيز الملف المضغوط..."
                   : "تنزيل الملف المضغوط (ZIP)"}
               </span>
             </button>

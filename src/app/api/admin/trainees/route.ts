@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
+import { loadRoster } from "@/lib/roster";
 
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
@@ -24,16 +25,12 @@ export async function GET() {
     }
 
     // قائمة المتدربين المطلوبين (إن وُجد الجدول)
-    const { data: roster, error: rosterError } = await supabase
-      .from("roster")
-      .select("national_id, name_ar, group_name")
-      .order("group_name", { ascending: true })
-      .order("name_ar", { ascending: true });
+    const roster = await loadRoster(supabase);
 
     return NextResponse.json({
       trainees: data || [],
-      roster: rosterError ? [] : roster || [],
-      rosterEnabled: !rosterError && (roster || []).length > 0,
+      roster,
+      rosterEnabled: roster.length > 0,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "خطأ في الخادم";

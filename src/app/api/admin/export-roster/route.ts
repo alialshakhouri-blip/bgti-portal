@@ -2,12 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildXlsx, XlsxCell } from "@/lib/xlsx";
-
-interface RosterRow {
-  national_id: string;
-  name_ar: string;
-  group_name: string | null;
-}
+import { loadRoster } from "@/lib/roster";
 
 interface TraineeRow {
   national_id: string;
@@ -30,18 +25,7 @@ export async function GET() {
 
   try {
     const supabase = getSupabaseAdmin();
-    const { data: roster, error: rosterError } = await supabase
-      .from("roster")
-      .select("national_id, name_ar, group_name")
-      .order("group_name", { ascending: true })
-      .order("name_ar", { ascending: true });
-
-    if (rosterError || !roster) {
-      return NextResponse.json(
-        { error: "جدول القائمة غير موجود. شغّل ملف sinopec-roster.sql في Supabase." },
-        { status: 400 }
-      );
-    }
+    const roster = await loadRoster(supabase);
 
     const { data: trainees, error: tError } = await supabase
       .from("trainees")
@@ -66,7 +50,7 @@ export async function GET() {
 
     const rows: XlsxCell[][] = [header];
     let sent = 0;
-    (roster as RosterRow[]).forEach((r, i) => {
+    roster.forEach((r, i) => {
       const t = byId.get(r.national_id);
       if (t) sent++;
       const style = t ? ("ok" as const) : ("bad" as const);

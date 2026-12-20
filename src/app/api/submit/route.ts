@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const traineeNameAr = String(body?.trainee_name_ar || "").trim();
     const traineeNameEn = String(body?.trainee_name_en || "").trim();
     const phone = normalizeDigits(String(body?.phone || ""));
-    const companyName = "Sinopec";
+    const companyName = "شركة ساينوبك العاشرة";
 
     if (!/^[12]\d{9}$/.test(nationalId)) {
       return NextResponse.json(

@@ -21,7 +21,7 @@ import { normalizeDigits } from "@/lib/utils";
 const WHATSAPP_NUMBER = "966561621173";
 const WHATSAPP_DISPLAY = "0561621173";
 const MANAR_URL = "https://mnar.sa/auth/registration";
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 interface CertItem {
   id: string;
@@ -73,7 +73,7 @@ export default function TraineePortal() {
       return;
     }
     if (idFile.size > MAX_FILE_SIZE) {
-      setError("حجم ملف الهوية أكبر من 10 ميجابايت.");
+      setError("حجم ملف الهوية أكبر من 50 ميجابايت.");
       return;
     }
     setStep(3);
@@ -95,7 +95,7 @@ export default function TraineePortal() {
     }
     const certFiles = files as File[];
     if (certFiles.some((f) => f.size > MAX_FILE_SIZE)) {
-      setError("حجم إحدى الشهادات أكبر من 10 ميجابايت.");
+      setError("حجم إحدى الشهادات أكبر من 50 ميجابايت.");
       return;
     }
     if (!idFile) {
@@ -203,7 +203,7 @@ export default function TraineePortal() {
             <h1 className="text-base font-bold text-gold-300">
               معهد الذهب الأسود العالي للتدريب
             </h1>
-            <p className="text-xs text-gray-300">رفع الشهادات — متدربي سينوبك</p>
+            <p className="text-xs text-gray-300">رفع الشهادات — شركة ساينوبك العاشرة</p>
           </div>
         </div>
       </header>
@@ -363,7 +363,7 @@ export default function TraineePortal() {
             <div>
               <label className="block text-base font-bold mb-2">الشركة</label>
               <div className="px-4 py-3.5 rounded-2xl bg-gray-100 text-lg font-semibold text-obsidian-900">
-                سينوبك (Sinopec)
+                شركة ساينوبك العاشرة
               </div>
             </div>
 

@@ -376,7 +376,7 @@ export default function AdminDashboardPage() {
                 لوحة الإدارة — معهد الذهب الأسود العالي للتدريب
               </h1>
               <p className="text-xs text-gray-300">
-                متدربي ساينبوك (Sinopec) — الشهادات والهويات الوطنية
+                متدربي شركة ساينوبك العاشرة — الشهادات والهويات الوطنية
               </p>
             </div>
           </div>

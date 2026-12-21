@@ -56,6 +56,7 @@ interface Trainee {
   national_id_file_name: string | null;
   status: "pending" | "approved" | "needs_review";
   notes: string | null;
+  source?: string | null;
   created_at: string;
   certificates: Certificate[];
 }
@@ -67,6 +68,40 @@ interface RosterItem {
   company: string;
   phone: string | null;
 }
+
+type DownloadPhase = "idle" | "links" | "files" | "zip" | "done" | "error";
+interface DownloadState {
+  phase: DownloadPhase;
+  trainees: number;
+  total: number;
+  done: number;
+  failed: number;
+  bytes: number;
+  zipPercent: number;
+  startedAt: number;
+  fileName: string;
+  error: string;
+}
+const IDLE_DOWNLOAD: DownloadState = {
+  phase: "idle",
+  trainees: 0,
+  total: 0,
+  done: 0,
+  failed: 0,
+  bytes: 0,
+  zipPercent: 0,
+  startedAt: 0,
+  fileName: "",
+  error: "",
+};
+
+const isImported = (t: { source?: string | null }) => t.source === "import";
+const safePart = (s: string) => (s || "").replace(/[\\/:*?"<>|]/g, "-").trim();
+const formatMB = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
+const formatElapsed = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 
 export default function AdminDashboardPage() {
   const [company, setCompany] = useState<string>("all");
@@ -93,8 +128,13 @@ export default function AdminDashboardPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedTrainee, setSelectedTrainee] = useState<Trainee | null>(null);
-  const [downloadingZip, setDownloadingZip] = useState(false);
-  const [zipProgress, setZipProgress] = useState("");
+  // نافذة التنزيل: خيارات الفلترة ثم شريط التقدم حتى يُحفظ الملف
+  const [dlOptionsOpen, setDlOptionsOpen] = useState(false);
+  const [dlCompany, setDlCompany] = useState<string>("all");
+  const [dlSource, setDlSource] = useState<"all" | "portal" | "import">("all");
+  const [dlStatus, setDlStatus] = useState<string>("all");
+  const [dl, setDl] = useState<DownloadState>(IDLE_DOWNLOAD);
+  const downloadingZip = dl.phase !== "idle" && dl.phase !== "done" && dl.phase !== "error";
 
   const checkAuth = useCallback(async () => {
     try {
@@ -223,13 +263,24 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const openDownloadOptions = () => {
+    setDlCompany(company);
+    setDlStatus(statusFilter);
+    setDlSource("all");
+    setDlOptionsOpen(true);
+  };
+
   const handleDownloadZip = async () => {
     // يبني الـ ZIP داخل المتصفح: الملفات تُنزَّل مباشرة من Supabase بروابط موقّعة
-    // (بدون المرور بحدود الحجم والوقت في Vercel)، وتُصدَّر المتدربين الظاهرين حالياً.
-    const list = view === "missing" ? [] : filtered;
+    // (بدون المرور بحدود الحجم والوقت في Vercel).
+    const list = downloadList;
     if (list.length === 0) return;
-    setDownloadingZip(true);
-    setZipProgress("جاري التجهيز...");
+    setDlOptionsOpen(false);
+    const tag = companyFileTag(dlCompany);
+    const srcTag = dlSource === "import" ? "-Imported" : dlSource === "portal" ? "-Portal" : "";
+    const fileName = `BGTI-${tag}${srcTag}-Trainees-${new Date().toISOString().slice(0, 10)}.zip`;
+    const byCompany = dlCompany === "all";
+    setDl({ ...IDLE_DOWNLOAD, phase: "links", trainees: list.length, startedAt: Date.now(), fileName });
     try {
       const JSZip = (await import("jszip")).default;
       const zip = new JSZip();
@@ -237,8 +288,10 @@ export default function AdminDashboardPage() {
       type Job = { path: string; zipName: string };
       const jobs: Job[] = [];
       for (const t of list) {
-        const safeName = (t.trainee_name_ar || "").replace(/[\\/:*?"<>|]/g, "-").trim();
-        const dir = `${t.national_id}${safeName ? " - " + safeName : ""}`;
+        const safeName = safePart(t.trainee_name_ar);
+        const base = `${t.national_id}${safeName ? " - " + safeName : ""}`;
+        // عند تنزيل كل الشركات: مجلد لكل شركة حتى لا تختلط الملفات
+        const dir = byCompany ? `${safePart(canonicalCompany(t.company_name))}/${base}` : base;
         if (t.national_id_file_path) {
           const ext = t.national_id_file_path.split(".").pop() || "bin";
           jobs.push({
@@ -252,6 +305,7 @@ export default function AdminDashboardPage() {
         });
       }
 
+      setDl((d) => ({ ...d, total: jobs.length }));
       // روابط التنزيل على دفعات
       const urlMap = new Map<string, string>();
       for (let i = 0; i < jobs.length; i += 100) {
@@ -268,8 +322,10 @@ export default function AdminDashboardPage() {
         }
       }
 
+      setDl((d) => ({ ...d, phase: "files" }));
       let done = 0;
       let failed = 0;
+      let bytes = 0;
       const queue = [...jobs];
       const worker = async () => {
         while (queue.length > 0) {
@@ -279,34 +335,63 @@ export default function AdminDashboardPage() {
             if (!url) throw new Error("no url");
             const r = await fetch(url);
             if (!r.ok) throw new Error(String(r.status));
-            zip.file(job.zipName, await r.blob());
+            const b = await r.blob();
+            bytes += b.size;
+            zip.file(job.zipName, b);
           } catch {
             failed++;
           }
           done++;
-          setZipProgress(`جاري تنزيل الملفات ${done} / ${jobs.length}`);
+          setDl((d) => ({ ...d, done, failed, bytes }));
         }
       };
       await Promise.all([worker(), worker(), worker(), worker(), worker()]);
 
-      setZipProgress("جاري الضغط...");
-      const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+      setDl((d) => ({ ...d, phase: "zip", zipPercent: 0 }));
+      let lastPct = -1;
+      const blob = await zip.generateAsync({ type: "blob", compression: "STORE" }, (meta) => {
+        const p = Math.floor(meta.percent);
+        if (p !== lastPct) {
+          lastPct = p;
+          setDl((d) => ({ ...d, zipPercent: p }));
+        }
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `BGTI-${companyFileTag(company)}-Trainees-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      if (failed > 0) alert(`تم التنزيل، لكن تعذر تنزيل ${failed} ملف.`);
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+      setDl((d) => ({ ...d, phase: "done", bytes: blob.size }));
     } catch (e) {
-      alert(e instanceof Error ? e.message : "تعذر إنشاء الملف المضغوط.");
-    } finally {
-      setDownloadingZip(false);
-      setZipProgress("");
+      setDl((d) => ({
+        ...d,
+        phase: "error",
+        error: e instanceof Error ? e.message : "تعذر إنشاء الملف المضغوط.",
+      }));
     }
   };
+
+  // تحذير عند محاولة إغلاق الصفحة أثناء التنزيل
+  useEffect(() => {
+    if (!downloadingZip) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [downloadingZip]);
+
+  // عدّاد الوقت أثناء التنزيل
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!downloadingZip) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [downloadingZip]);
 
   // المتدربون وقائمة المطلوبين للشركة المختارة
   const companyTrainees = useMemo(
@@ -421,6 +506,26 @@ export default function AdminDashboardPage() {
       );
     });
   }, [companyTrainees, search, statusFilter]);
+
+  // المتدربون حسب خيارات نافذة التنزيل
+  const downloadList = useMemo(
+    () =>
+      trainees.filter(
+        (t) =>
+          (dlCompany === "all" || canonicalCompany(t.company_name) === dlCompany) &&
+          (dlStatus === "all" || t.status === dlStatus) &&
+          (dlSource === "all" || (dlSource === "import" ? isImported(t) : !isImported(t)))
+      ),
+    [trainees, dlCompany, dlStatus, dlSource]
+  );
+  const downloadFileCount = useMemo(
+    () =>
+      downloadList.reduce(
+        (n, t) => n + (t.national_id_file_path ? 1 : 0) + (t.certificates?.length || 0),
+        0
+      ),
+    [downloadList]
+  );
 
   const missing = useMemo(() => {
     if (!rosterEnabled) return [];
@@ -721,8 +826,8 @@ export default function AdminDashboardPage() {
             </a>
 
             <button
-              onClick={handleDownloadZip}
-              disabled={downloadingZip || filtered.length === 0}
+              onClick={openDownloadOptions}
+              disabled={downloadingZip || trainees.length === 0}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-obsidian-950 text-gold-300 text-xs sm:text-sm font-bold hover:bg-obsidian-800 disabled:opacity-50 transition shadow-sm"
             >
               {downloadingZip ? (
@@ -730,11 +835,7 @@ export default function AdminDashboardPage() {
               ) : (
                 <FolderArchive className="w-4 h-4" />
               )}
-              <span>
-                {downloadingZip
-                  ? zipProgress || "جاري تجهيز الملف المضغوط..."
-                  : "تنزيل الملف المضغوط (ZIP)"}
-              </span>
+              <span>{downloadingZip ? "جاري التنزيل..." : "تنزيل الملف المضغوط (ZIP)"}</span>
             </button>
           </div>
         </div>
@@ -1193,6 +1294,174 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة خيارات التنزيل */}
+      {dlOptionsOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" dir="rtl">
+          <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-obsidian-900">تنزيل الملفات (ZIP)</h3>
+              <button
+                onClick={() => setDlOptionsOpen(false)}
+                aria-label="إغلاق"
+                className="p-1 rounded-lg hover:bg-gray-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <label className="block text-sm">
+              <span className="font-semibold text-gray-700">الشركة</span>
+              <select
+                value={dlCompany}
+                onChange={(e) => setDlCompany(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-300"
+              >
+                {companyTabs.map((c) => (
+                  <option key={c} value={c}>
+                    {c === "all" ? "كل الشركات (مجلد لكل شركة)" : c} ({companyCounts[c] || 0})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-sm">
+              <span className="font-semibold text-gray-700">مصدر الملفات</span>
+              <select
+                value={dlSource}
+                onChange={(e) => setDlSource(e.target.value as typeof dlSource)}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-300"
+              >
+                <option value="all">الكل</option>
+                <option value="portal">رفعها المتدرب من البوابة</option>
+                <option value="import">مستوردة من ملفات الشركة</option>
+              </select>
+            </label>
+
+            <label className="block text-sm">
+              <span className="font-semibold text-gray-700">الحالة</span>
+              <select
+                value={dlStatus}
+                onChange={(e) => setDlStatus(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-300"
+              >
+                <option value="all">كل الحالات</option>
+                <option value="pending">قيد المراجعة</option>
+                <option value="approved">معتمد</option>
+                <option value="needs_review">يحتاج مراجعة</option>
+              </select>
+            </label>
+
+            <div className="rounded-xl bg-gold-50 border border-gold-200 p-3 text-sm text-obsidian-900">
+              سيتم تنزيل <strong>{downloadList.length}</strong> متدرب و{" "}
+              <strong>{downloadFileCount}</strong> ملف.
+            </div>
+
+            <button
+              onClick={handleDownloadZip}
+              disabled={downloadList.length === 0}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-obsidian-950 text-gold-300 font-bold disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              <span>ابدأ التنزيل</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تقدّم التنزيل: لا تُغلق حتى يُحفظ الملف */}
+      {dl.phase !== "idle" && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" dir="rtl">
+          <div className="bg-white rounded-2xl w-full max-w-md p-6 space-y-4 shadow-xl text-center">
+            {dl.phase === "done" ? (
+              <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
+            ) : dl.phase === "error" ? (
+              <AlertTriangle className="w-12 h-12 text-red-600 mx-auto" />
+            ) : (
+              <Loader2 className="w-12 h-12 text-gold-600 mx-auto animate-spin" />
+            )}
+
+            <h3 className="font-bold text-lg text-obsidian-900">
+              {dl.phase === "links" && "جاري تجهيز روابط الملفات..."}
+              {dl.phase === "files" && "جاري تنزيل الملفات..."}
+              {dl.phase === "zip" && "جاري ضغط الملفات..."}
+              {dl.phase === "done" && "تم التنزيل"}
+              {dl.phase === "error" && "تعذر التنزيل"}
+            </h3>
+
+            {(dl.phase === "files" || dl.phase === "links" || dl.phase === "zip") && (
+              <>
+                {(() => {
+                  const pct =
+                    dl.phase === "zip"
+                      ? 90 + Math.round(dl.zipPercent / 10)
+                      : dl.total
+                        ? Math.round((dl.done / dl.total) * 90)
+                        : 0;
+                  return (
+                    <div>
+                      <div className="w-full h-3 rounded-full bg-gray-200 overflow-hidden">
+                        <div
+                          className="h-full bg-gold-500 transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 text-2xl font-bold text-obsidian-900">{pct}%</p>
+                    </div>
+                  );
+                })()}
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="rounded-xl bg-gray-50 p-2">
+                    <div className="text-gray-500">الملفات</div>
+                    <div className="font-bold text-sm">
+                      {dl.done} / {dl.total}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 p-2">
+                    <div className="text-gray-500">الحجم</div>
+                    <div className="font-bold text-sm">{formatMB(dl.bytes)}</div>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 p-2">
+                    <div className="text-gray-500">الوقت</div>
+                    <div className="font-bold text-sm">{formatElapsed(now - dl.startedAt)}</div>
+                  </div>
+                </div>
+                <p className="text-xs text-red-600 font-semibold">
+                  لا تغلق الصفحة ولا تحدّثها حتى ينتهي التنزيل.
+                </p>
+              </>
+            )}
+
+            {dl.phase === "done" && (
+              <div className="space-y-2 text-sm text-gray-700">
+                <p>
+                  حُفظ الملف في مجلد <strong>التنزيلات</strong>:
+                </p>
+                <p className="font-mono text-xs bg-gray-50 rounded-lg p-2 break-all" dir="ltr">
+                  {dl.fileName}
+                </p>
+                <p>
+                  {dl.trainees} متدرب — {dl.total - dl.failed} ملف — {formatMB(dl.bytes)}
+                </p>
+                {dl.failed > 0 && (
+                  <p className="text-red-600 font-semibold">تعذر تنزيل {dl.failed} ملف.</p>
+                )}
+              </div>
+            )}
+
+            {dl.phase === "error" && <p className="text-sm text-red-600">{dl.error}</p>}
+
+            {(dl.phase === "done" || dl.phase === "error") && (
+              <button
+                onClick={() => setDl(IDLE_DOWNLOAD)}
+                className="w-full px-4 py-3 rounded-xl bg-obsidian-950 text-gold-300 font-bold"
+              >
+                إغلاق
+              </button>
+            )}
           </div>
         </div>
       )}

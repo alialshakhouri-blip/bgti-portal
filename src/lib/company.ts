@@ -4,6 +4,7 @@ export const SINOPEC_NAME = "شركة ساينوبك العاشرة";
 export const HYUNDAI_NAME = "هونداي";
 
 export const SINOPEC4_NAME = "شركة ساينوبك الرابعة";
+export const SHINBO_NAME = "شينبو";
 export const AIC_NAME = "العربية (AIC)";
 export const AMANA_NAME = "أمانة";
 export const SAMSUNG_NAME = "سامسونج";
@@ -17,6 +18,7 @@ export const DEFAULT_COMPANIES = [
   AMANA_NAME,
   SAMSUNG_NAME,
   SINOPEC4_NAME,
+  SHINBO_NAME,
 ];
 
 export interface Company {
@@ -37,6 +39,7 @@ const ALIASES: { match: RegExp; name: string; tag: string }[] = [
   { match: /\bAIC\b|العربية/i, name: AIC_NAME, tag: "AIC" },
   { match: /أمانة|امانة|amana/i, name: AMANA_NAME, tag: "Amana" },
   { match: /سامسونج|سامسونغ|samsung/i, name: SAMSUNG_NAME, tag: "Samsung" },
+  { match: /شينبو|shinbo/i, name: SHINBO_NAME, tag: "Shinbo" },
 ];
 
 /** يحوّل اسم الشركة المخزن إلى الاسم المعتمد (فارغ = ساينوبك، كما كان النظام سابقاً). */

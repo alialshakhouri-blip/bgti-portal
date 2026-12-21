@@ -8,14 +8,26 @@ import amanaRoster from "@/data/roster-amana.json";
 import samsungRoster from "@/data/roster-samsung.json";
 import sinopec4Roster from "@/data/roster-sinopec4.json";
 import shinboRoster from "@/data/roster-shinbo.json";
+import alfaRoster from "@/data/roster-alfa.json";
+import caravanRoster from "@/data/roster-united-caravan.json";
+import dongYeongRoster from "@/data/roster-dong-yeong.json";
+import wisonRoster from "@/data/roster-wison.json";
+import sepcoRoster from "@/data/roster-sepco.json";
+import saipemRoster from "@/data/roster-saipem.json";
 import {
   AIC_NAME,
+  ALFA_NAME,
   AMANA_NAME,
+  CARAVAN_NAME,
+  DONG_YEONG_NAME,
   HYUNDAI_NAME,
+  SAIPEM_NAME,
   SAMSUNG_NAME,
+  SEPCO_NAME,
   SHINBO_NAME,
   SINOPEC4_NAME,
   SINOPEC_NAME,
+  WISON_NAME,
   canonicalCompany,
 } from "@/lib/company";
 
@@ -74,6 +86,12 @@ export async function loadRoster(supabase: SupabaseClient): Promise<RosterRow[]>
     ...(samsungRoster as RawRow[]).map((r) => toRow(r, SAMSUNG_NAME)),
     ...(sinopec4Roster as RawRow[]).map((r) => toRow(r, SINOPEC4_NAME)),
     ...(shinboRoster as RawRow[]).map((r) => toRow(r, SHINBO_NAME)),
+    ...(alfaRoster as RawRow[]).map((r) => toRow(r, ALFA_NAME)),
+    ...(caravanRoster as RawRow[]).map((r) => toRow(r, CARAVAN_NAME)),
+    ...(dongYeongRoster as RawRow[]).map((r) => toRow(r, DONG_YEONG_NAME)),
+    ...(wisonRoster as RawRow[]).map((r) => toRow(r, WISON_NAME)),
+    ...(sepcoRoster as RawRow[]).map((r) => toRow(r, SEPCO_NAME)),
+    ...(saipemRoster as RawRow[]).map((r) => toRow(r, SAIPEM_NAME)),
   ].sort((a, b) => (a.group_name || "").localeCompare(b.group_name || "") || a.name_ar.localeCompare(b.name_ar));
 }
 

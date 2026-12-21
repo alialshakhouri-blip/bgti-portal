@@ -3,7 +3,17 @@ import fileRoster from "@/data/roster.json";
 import hyundaiRoster from "@/data/roster-hyundai.json";
 import dayaRoster from "@/data/roster-daya.json";
 import alicoRoster from "@/data/roster-alico.json";
-import { HYUNDAI_NAME, SINOPEC_NAME, canonicalCompany } from "@/lib/company";
+import aicRoster from "@/data/roster-aic.json";
+import amanaRoster from "@/data/roster-amana.json";
+import samsungRoster from "@/data/roster-samsung.json";
+import {
+  AIC_NAME,
+  AMANA_NAME,
+  HYUNDAI_NAME,
+  SAMSUNG_NAME,
+  SINOPEC_NAME,
+  canonicalCompany,
+} from "@/lib/company";
 
 export interface RosterRow {
   national_id: string;
@@ -55,6 +65,9 @@ export async function loadRoster(supabase: SupabaseClient): Promise<RosterRow[]>
     ...(hyundaiRoster as RawRow[]).map((r) => toRow(r, HYUNDAI_NAME)),
     ...(dayaRoster as RawRow[]).map((r) => toRow(r, "دايا")),
     ...(alicoRoster as RawRow[]).map((r) => toRow(r, "اليكو")),
+    ...(aicRoster as RawRow[]).map((r) => toRow(r, AIC_NAME)),
+    ...(amanaRoster as RawRow[]).map((r) => toRow(r, AMANA_NAME)),
+    ...(samsungRoster as RawRow[]).map((r) => toRow(r, SAMSUNG_NAME)),
   ].sort((a, b) => (a.group_name || "").localeCompare(b.group_name || "") || a.name_ar.localeCompare(b.name_ar));
 }
 

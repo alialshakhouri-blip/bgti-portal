@@ -77,7 +77,11 @@ export default function TraineePortal() {
       setError("اكتب اسمك الكامل بالعربي.");
       return;
     }
-    if (phone.trim() && !isValidSaPhone(phone)) {
+    if (!phone.trim()) {
+      setError("اكتب رقم جوالك.");
+      return;
+    }
+    if (!isValidSaPhone(phone)) {
       setError("رقم الجوال غير صالح. اكتبه بصيغة 05xxxxxxxx.");
       return;
     }
@@ -190,7 +194,7 @@ export default function TraineePortal() {
         body: JSON.stringify({
           national_id: cleanId,
           trainee_name_ar: nameAr.trim(),
-          phone: phone.trim() ? normalizeSaPhone(phone) : "",
+          phone: normalizeSaPhone(phone),
           company_name: company,
           id_file: { path: urlData.id.path, name: idFile.name },
           certs: certFiles.map((f, i) => ({
@@ -392,7 +396,7 @@ export default function TraineePortal() {
 
             <div>
               <label className="block text-base font-bold mb-2">
-                رقم الجوال <span className="text-gray-400 font-normal">(اختياري)</span>
+                رقم الجوال <span className="text-red-600">*</span>
               </label>
               <input
                 type="tel"

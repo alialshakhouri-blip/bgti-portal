@@ -31,10 +31,13 @@ export async function POST(req: NextRequest) {
     const traineeNameAr = String(body?.trainee_name_ar || "").trim();
     const traineeNameEn = String(body?.trainee_name_en || "").trim();
     const rawPhone = String(body?.phone || "").trim();
-    if (rawPhone && !isValidSaPhone(rawPhone)) {
+    if (!rawPhone) {
+      return NextResponse.json({ error: "رقم الجوال مطلوب." }, { status: 400 });
+    }
+    if (!isValidSaPhone(rawPhone)) {
       return NextResponse.json({ error: "رقم الجوال غير صالح." }, { status: 400 });
     }
-    const phone = rawPhone ? normalizeSaPhone(rawPhone) : "";
+    const phone = normalizeSaPhone(rawPhone);
     const supabase = getSupabaseAdmin();
 
     // الشركة يختارها المتدرب من قائمة الشركات المفعّلة

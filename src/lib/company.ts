@@ -3,6 +3,7 @@
 export const SINOPEC_NAME = "شركة ساينوبك العاشرة";
 export const HYUNDAI_NAME = "هونداي";
 
+export const SINOPEC4_NAME = "شركة ساينوبك الرابعة";
 export const AIC_NAME = "العربية (AIC)";
 export const AMANA_NAME = "أمانة";
 export const SAMSUNG_NAME = "سامسونج";
@@ -15,6 +16,7 @@ export const DEFAULT_COMPANIES = [
   AIC_NAME,
   AMANA_NAME,
   SAMSUNG_NAME,
+  SINOPEC4_NAME,
 ];
 
 export interface Company {
@@ -26,6 +28,8 @@ export interface Company {
 
 // أسماء قديمة أو مكتوبة بطرق مختلفة لنفس الشركة
 const ALIASES: { match: RegExp; name: string; tag: string }[] = [
+  // الرابعة قبل العاشرة: الاسم العام "ساينوبك" يُعتبر العاشرة
+  { match: /الرابعة|sinopec\s*-?\s*(4|100)\b/i, name: SINOPEC4_NAME, tag: "Sinopec4" },
   { match: /ساينوبك|سينوبك|sinopec/i, name: SINOPEC_NAME, tag: "Sinopec" },
   { match: /هونداي|hyundai/i, name: HYUNDAI_NAME, tag: "Hyundai" },
   { match: /اليكو|أليكو|alico/i, name: "اليكو", tag: "Alico" },

@@ -6,11 +6,13 @@ import alicoRoster from "@/data/roster-alico.json";
 import aicRoster from "@/data/roster-aic.json";
 import amanaRoster from "@/data/roster-amana.json";
 import samsungRoster from "@/data/roster-samsung.json";
+import sinopec4Roster from "@/data/roster-sinopec4.json";
 import {
   AIC_NAME,
   AMANA_NAME,
   HYUNDAI_NAME,
   SAMSUNG_NAME,
+  SINOPEC4_NAME,
   SINOPEC_NAME,
   canonicalCompany,
 } from "@/lib/company";
@@ -68,6 +70,7 @@ export async function loadRoster(supabase: SupabaseClient): Promise<RosterRow[]>
     ...(aicRoster as RawRow[]).map((r) => toRow(r, AIC_NAME)),
     ...(amanaRoster as RawRow[]).map((r) => toRow(r, AMANA_NAME)),
     ...(samsungRoster as RawRow[]).map((r) => toRow(r, SAMSUNG_NAME)),
+    ...(sinopec4Roster as RawRow[]).map((r) => toRow(r, SINOPEC4_NAME)),
   ].sort((a, b) => (a.group_name || "").localeCompare(b.group_name || "") || a.name_ar.localeCompare(b.name_ar));
 }
 

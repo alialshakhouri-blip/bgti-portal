@@ -20,12 +20,26 @@ import {
   ExternalLink,
   Loader2,
   RefreshCw,
+  MessageCircle,
+  Plus,
+  Building2,
+  Pencil,
+  AlertTriangle,
 } from "lucide-react";
+import {
+  Company,
+  DEFAULT_COMPANIES,
+  SINOPEC_NAME,
+  canonicalCompany,
+  companyFileTag,
+} from "@/lib/company";
+import { isValidSaPhone, normalizeSaPhone, whatsappLink } from "@/lib/phone";
 
 interface Certificate {
   id: string;
   course_name: string;
   certificate_number: string | null;
+  start_date?: string | null;
   file_path: string;
   file_name: string;
   created_at: string;
@@ -38,8 +52,8 @@ interface Trainee {
   trainee_name_ar: string;
   trainee_name_en: string | null;
   phone: string | null;
-  national_id_file_path: string;
-  national_id_file_name: string;
+  national_id_file_path: string | null;
+  national_id_file_name: string | null;
   status: "pending" | "approved" | "needs_review";
   notes: string | null;
   created_at: string;
@@ -50,9 +64,19 @@ interface RosterItem {
   national_id: string;
   name_ar: string;
   group_name: string | null;
+  company: string;
+  phone: string | null;
 }
 
 export default function AdminDashboardPage() {
+  const [company, setCompany] = useState<string>("all");
+  const [companies, setCompanies] = useState<Company[]>(
+    DEFAULT_COMPANIES.map((name) => ({ name, active: true }))
+  );
+  const [companiesFromDb, setCompaniesFromDb] = useState(false);
+  const [showCompanies, setShowCompanies] = useState(false);
+  const [newCompany, setNewCompany] = useState("");
+  const [companyMsg, setCompanyMsg] = useState<string | null>(null);
   const [roster, setRoster] = useState<RosterItem[]>([]);
   const [rosterEnabled, setRosterEnabled] = useState(false);
   const [view, setView] = useState<"sent" | "missing">("sent");
@@ -98,10 +122,27 @@ export default function AdminDashboardPage() {
       const enabled = Boolean(data.rosterEnabled);
       setRoster(list);
       setRosterEnabled(enabled);
-      // عند وجود القائمة: لا يظهر إلا المتدربون المطلوبون
-      const ids = new Set(list.map((r) => r.national_id));
+      // عند وجود قائمة ساينوبك: لا يظهر من ساينوبك إلا المتدربون المطلوبون.
+      // باقي الشركات (هونداي...) تظهر كلها.
+      const sinopecIds = new Set(
+        list.filter((r) => r.company === SINOPEC_NAME).map((r) => r.national_id)
+      );
       const all: Trainee[] = data.trainees || [];
-      setTrainees(enabled ? all.filter((t) => ids.has(t.national_id)) : all);
+      setTrainees(
+        enabled && sinopecIds.size > 0
+          ? all.filter(
+              (t) =>
+                canonicalCompany(t.company_name) !== SINOPEC_NAME ||
+                sinopecIds.has(t.national_id)
+            )
+          : all
+      );
+      const cRes = await fetch("/api/admin/companies");
+      if (cRes.ok) {
+        const cData = await cRes.json();
+        if (Array.isArray(cData.companies)) setCompanies(cData.companies);
+        setCompaniesFromDb(Boolean(cData.fromDb));
+      }
     } catch {
       setFetchError("تعذر الاتصال بالخادم.");
     } finally {
@@ -185,7 +226,7 @@ export default function AdminDashboardPage() {
   const handleDownloadZip = async () => {
     // يبني الـ ZIP داخل المتصفح: الملفات تُنزَّل مباشرة من Supabase بروابط موقّعة
     // (بدون المرور بحدود الحجم والوقت في Vercel)، وتُصدَّر المتدربين الظاهرين حالياً.
-    const list = filtered;
+    const list = view === "missing" ? [] : filtered;
     if (list.length === 0) return;
     setDownloadingZip(true);
     setZipProgress("جاري التجهيز...");
@@ -253,7 +294,7 @@ export default function AdminDashboardPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `BGTI-Sinopec-Trainees-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.download = `BGTI-${companyFileTag(company)}-Trainees-${new Date().toISOString().slice(0, 10)}.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -267,9 +308,108 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // المتدربون وقائمة المطلوبين للشركة المختارة
+  const companyTrainees = useMemo(
+    () =>
+      company === "all"
+        ? trainees
+        : trainees.filter((t) => canonicalCompany(t.company_name) === company),
+    [trainees, company]
+  );
+  const companyRoster = useMemo(
+    () => (company === "all" ? roster : roster.filter((r) => r.company === company)),
+    [roster, company]
+  );
+  const companyCounts = useMemo(() => {
+    const c: Record<string, number> = { all: trainees.length };
+    for (const t of trainees) {
+      const k = canonicalCompany(t.company_name);
+      c[k] = (c[k] || 0) + 1;
+    }
+    return c;
+  }, [trainees]);
+  const companyQuery = company === "all" ? "" : `?company=${encodeURIComponent(company)}`;
+  const companyTitle = company === "all" ? "كل الشركات" : company;
+  // التبويبات: الشركات المسجلة + أي شركة لها متدربون وليست في القائمة
+  const companyTabs = useMemo(() => {
+    const names = companies.map((c) => c.name);
+    for (const k of Object.keys(companyCounts)) if (k !== "all" && !names.includes(k)) names.push(k);
+    return ["all", ...names];
+  }, [companies, companyCounts]);
+
+  const addCompany = async () => {
+    setCompanyMsg(null);
+    const res = await fetch("/api/admin/companies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newCompany }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setCompanyMsg(data.error || "تعذر إضافة الشركة.");
+      return;
+    }
+    setNewCompany("");
+    setCompanies((prev) => [...prev.filter((c) => c.name !== data.company.name), data.company]);
+    setCompaniesFromDb(true);
+  };
+
+  const toggleCompany = async (c: Company) => {
+    if (!c.id) return;
+    const res = await fetch("/api/admin/companies", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: c.id, active: !c.active }),
+    });
+    if (res.ok) {
+      setCompanies((prev) => prev.map((x) => (x.id === c.id ? { ...x, active: !c.active } : x)));
+    }
+  };
+
+  // تحديث رقم الجوال (يُحفظ في قاعدة البيانات ويُستخدم لزر الواتساب)
+  const editPhone = async (r: RosterItem) => {
+    const input = prompt(`رقم جوال ${r.name_ar} (05xxxxxxxx):`, r.phone || "");
+    if (input === null) return;
+    if (!isValidSaPhone(input)) {
+      alert("الرقم غير صالح. اكتبه بصيغة 05xxxxxxxx، ولا يقبل رقم ينتهي بـ 000.");
+      return;
+    }
+    const res = await fetch("/api/admin/contacts", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ national_id: r.national_id, phone: input }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert(data.error || "تعذر حفظ الرقم.");
+      return;
+    }
+    setRoster((prev) =>
+      prev.map((x) => (x.national_id === r.national_id ? { ...x, phone: data.phone } : x))
+    );
+  };
+
+  const sendWhatsapp = (r: RosterItem) => {
+    const msg =
+      `السلام عليكم ${r.name_ar}،\n` +
+      `معك معهد الذهب الأسود العالي للتدريب. لم يصلنا منك رفع شهادات منصة منار (${r.company}).\n` +
+      `نرجو رفعها مع صورة الهوية عبر الرابط:\n${window.location.origin}\n` +
+      `وشكراً لك.`;
+    const link = whatsappLink(r.phone, msg);
+    if (!link) {
+      alert(
+        r.phone
+          ? `الرقم ${r.phone} غير صالح. حدّث الرقم أولاً من زر «تحديث الرقم».`
+          : "لا يوجد رقم جوال لهذا المتدرب. أضف الرقم أولاً من زر «تحديث الرقم»."
+      );
+      return;
+    }
+    window.open(link, "_blank", "noopener,noreferrer");
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return trainees.filter((t) => {
+    return companyTrainees.filter((t) => {
       const matchesStatus = statusFilter === "all" || t.status === statusFilter;
       if (!matchesStatus) return false;
       if (!q) return true;
@@ -280,13 +420,13 @@ export default function AdminDashboardPage() {
         (t.phone || "").includes(q)
       );
     });
-  }, [trainees, search, statusFilter]);
+  }, [companyTrainees, search, statusFilter]);
 
   const missing = useMemo(() => {
     if (!rosterEnabled) return [];
     const sent = new Set(trainees.map((t) => t.national_id));
     const q = search.trim().toLowerCase();
-    return roster.filter(
+    return companyRoster.filter(
       (r) =>
         !sent.has(r.national_id) &&
         (!q ||
@@ -294,15 +434,17 @@ export default function AdminDashboardPage() {
           r.name_ar.toLowerCase().includes(q) ||
           (r.group_name || "").toLowerCase().includes(q))
     );
-  }, [roster, trainees, rosterEnabled, search]);
+  }, [companyRoster, trainees, rosterEnabled, search]);
 
   const missingAll = useMemo(() => {
     const sent = new Set(trainees.map((t) => t.national_id));
-    return roster.filter((r) => !sent.has(r.national_id));
-  }, [roster, trainees]);
+    return companyRoster.filter((r) => !sent.has(r.national_id));
+  }, [companyRoster, trainees]);
 
   const copyMissing = async () => {
-    const text = missingAll.map((r) => `${r.name_ar}\t${r.national_id}`).join("\n");
+    const text = missingAll
+      .map((r) => `${r.name_ar}\t${r.national_id}\t${r.phone || ""}`)
+      .join("\n");
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -313,19 +455,19 @@ export default function AdminDashboardPage() {
   };
 
   const stats = useMemo(() => {
-    const totalCerts = trainees.reduce(
+    const totalCerts = companyTrainees.reduce(
       (sum, t) => sum + (t.certificates?.length || 0),
       0
     );
-    const approved = trainees.filter((t) => t.status === "approved").length;
-    const pending = trainees.filter((t) => t.status === "pending").length;
+    const approved = companyTrainees.filter((t) => t.status === "approved").length;
+    const pending = companyTrainees.filter((t) => t.status === "pending").length;
     return {
-      totalTrainees: trainees.length,
+      totalTrainees: companyTrainees.length,
       totalCerts,
       approved,
       pending,
     };
-  }, [trainees]);
+  }, [companyTrainees]);
 
   if (!authChecked) {
     return (
@@ -423,7 +565,7 @@ export default function AdminDashboardPage() {
                 لوحة الإدارة — معهد الذهب الأسود العالي للتدريب
               </h1>
               <p className="text-xs text-gray-300">
-                متدربي شركة ساينوبك العاشرة — الشهادات والهويات الوطنية
+                متدربو الشركات — الشهادات والهويات الوطنية
               </p>
             </div>
           </div>
@@ -447,6 +589,116 @@ export default function AdminDashboardPage() {
       </header>
 
       <main className="max-w-6xl w-full mx-auto px-4 py-6 space-y-6 flex-1">
+        {/* اختيار الشركة */}
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="الشركة">
+          {companyTabs.map((key) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={company === key}
+              onClick={() => {
+                setCompany(key);
+                setView("sent");
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ${
+                company === key
+                  ? "bg-obsidian-950 text-gold-300 border-obsidian-950"
+                  : "bg-white text-obsidian-900 border-gray-300 hover:bg-gray-50"
+              }`}
+            >
+              <span>{key === "all" ? "كل الشركات" : key}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] ${
+                  company === key ? "bg-gold-300/20" : "bg-gray-100 text-gray-600"
+                }`}
+              >
+                {companyCounts[key] || 0}
+              </span>
+            </button>
+          ))}
+          <button
+            onClick={() => setShowCompanies((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-dashed border-gold-400 text-gold-700 hover:bg-gold-50"
+          >
+            <Building2 className="w-4 h-4" />
+            <span>إدارة الشركات</span>
+          </button>
+        </div>
+
+        {/* إدارة الشركات: تظهر في نموذج التسجيل */}
+        {showCompanies && (
+          <div className="bg-white rounded-2xl border border-gold-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-obsidian-900">
+                الشركات في نموذج التسجيل
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                المتدرب يختار شركته من هذه القائمة. الشركة المخفية لا تظهر في النموذج، وتبقى
+                ملفاتها في اللوحة.
+              </p>
+            </div>
+            {!companiesFromDb && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  القائمة الحالية افتراضية. لإضافة شركات أو إخفائها شغّل ملف
+                  supabase/migrations/2026-12-21-multi-company.sql في Supabase.
+                </span>
+              </div>
+            )}
+            <ul className="divide-y divide-gray-100 border border-gray-200 rounded-xl">
+              {companies.map((c) => (
+                <li key={c.name} className="flex items-center justify-between px-3 py-2.5">
+                  <span
+                    className={`text-sm font-semibold ${
+                      c.active ? "text-obsidian-900" : "text-gray-400 line-through"
+                    }`}
+                  >
+                    {c.name}
+                  </span>
+                  {c.id && (
+                    <button
+                      onClick={() => toggleCompany(c)}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-lg border ${
+                        c.active
+                          ? "border-gray-300 text-gray-700 hover:bg-gray-50"
+                          : "border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                      }`}
+                    >
+                      {c.active ? "إخفاء من النموذج" : "إظهار في النموذج"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                addCompany();
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newCompany}
+                onChange={(e) => setNewCompany(e.target.value)}
+                placeholder="اسم الشركة الجديدة"
+                aria-label="اسم الشركة الجديدة"
+                className="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-gold-400"
+              />
+              <button
+                type="submit"
+                disabled={newCompany.trim().length < 2}
+                className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-obsidian-950 text-gold-300 text-sm font-bold disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+                <span>إضافة</span>
+              </button>
+            </form>
+            {companyMsg && <p className="text-xs text-red-600">{companyMsg}</p>}
+          </div>
+        )}
+
         {/* Export Action Bar */}
         <div className="bg-white rounded-2xl border border-gold-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -461,7 +713,7 @@ export default function AdminDashboardPage() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             <a
-              href="/api/admin/export-csv"
+              href={`/api/admin/export-csv${companyQuery}`}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition shadow-sm"
             >
               <FileSpreadsheet className="w-4 h-4" />
@@ -470,7 +722,7 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={handleDownloadZip}
-              disabled={downloadingZip || trainees.length === 0}
+              disabled={downloadingZip || filtered.length === 0}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-obsidian-950 text-gold-300 text-xs sm:text-sm font-bold hover:bg-obsidian-800 disabled:opacity-50 transition shadow-sm"
             >
               {downloadingZip ? (
@@ -488,19 +740,19 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* قائمة المطلوبين: من أرسل ومن لم يرسل */}
-        {rosterEnabled && (
+        {rosterEnabled && companyRoster.length > 0 && (
           <div className="bg-white rounded-2xl border border-gold-200 p-4 sm:p-5 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-obsidian-900">
-                  تسليم الشهادات — شركة ساينوبك العاشرة
+                  تسليم الشهادات — {companyTitle}
                 </h2>
                 <p className="text-xs text-gray-500 mt-0.5">
                   أرسل{" "}
                   <strong className="text-emerald-700">
-                    {roster.length - missingAll.length}
+                    {companyRoster.length - missingAll.length}
                   </strong>{" "}
-                  من {roster.length} — لم يرسل{" "}
+                  من {companyRoster.length} — لم يرسل{" "}
                   <strong className="text-red-600">{missingAll.length}</strong>
                 </p>
               </div>
@@ -521,7 +773,7 @@ export default function AdminDashboardPage() {
                   </span>
                 </button>
                 <a
-                  href="/api/admin/export-roster"
+                  href={`/api/admin/export-roster${companyQuery}`}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition shadow-sm"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
@@ -534,8 +786,8 @@ export default function AdminDashboardPage() {
                 className="h-full bg-emerald-500 transition-all"
                 style={{
                   width: `${
-                    roster.length
-                      ? ((roster.length - missingAll.length) / roster.length) * 100
+                    companyRoster.length
+                      ? ((companyRoster.length - missingAll.length) / companyRoster.length) * 100
                       : 0
                   }%`,
                 }}
@@ -631,7 +883,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* من لم يرسل */}
-        {rosterEnabled && view === "missing" && (
+        {rosterEnabled && companyRoster.length > 0 && view === "missing" && (
           <div className="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-red-50 border-b border-red-100">
               <h3 className="text-sm font-bold text-red-700">
@@ -641,7 +893,7 @@ export default function AdminDashboardPage() {
                 onClick={copyMissing}
                 className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-200 bg-white text-red-700 hover:bg-red-100"
               >
-                {copied ? "تم النسخ ✓" : "نسخ الأسماء والهويات"}
+                {copied ? "تم النسخ ✓" : "نسخ الأسماء والهويات والجوالات"}
               </button>
             </div>
             {missing.length === 0 ? (
@@ -657,21 +909,77 @@ export default function AdminDashboardPage() {
                       <th className="py-3 px-4 font-bold">الاسم</th>
                       <th className="py-3 px-4 font-bold">رقم الهوية</th>
                       <th className="py-3 px-4 font-bold">المجموعة</th>
+                      {company === "all" && <th className="py-3 px-4 font-bold">الشركة</th>}
+                      <th className="py-3 px-4 font-bold">الجوال</th>
+                      <th className="py-3 px-4 font-bold text-center">تواصل</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {missing.map((r, i) => (
-                      <tr key={r.national_id} className="hover:bg-gray-50/70">
-                        <td className="py-3 px-4 text-gray-500">{i + 1}</td>
-                        <td className="py-3 px-4 font-semibold text-obsidian-900">
-                          {r.name_ar}
-                        </td>
-                        <td className="py-3 px-4 font-mono" dir="ltr">
-                          {r.national_id}
-                        </td>
-                        <td className="py-3 px-4 text-gray-600">{r.group_name}</td>
-                      </tr>
-                    ))}
+                    {missing.map((r, i) => {
+                      const valid = isValidSaPhone(r.phone);
+                      return (
+                        <tr key={r.national_id} className="hover:bg-gray-50/70">
+                          <td className="py-3 px-4 text-gray-500">{i + 1}</td>
+                          <td className="py-3 px-4 font-semibold text-obsidian-900">
+                            {r.name_ar}
+                          </td>
+                          <td className="py-3 px-4 font-mono" dir="ltr">
+                            {r.national_id}
+                          </td>
+                          <td className="py-3 px-4 text-gray-600">{r.group_name}</td>
+                          {company === "all" && (
+                            <td className="py-3 px-4 text-gray-600">{r.company}</td>
+                          )}
+                          <td className="py-3 px-4">
+                            {r.phone ? (
+                              <span
+                                className={`font-mono ${valid ? "text-obsidian-900" : "text-red-600"}`}
+                                dir="ltr"
+                              >
+                                {valid ? normalizeSaPhone(r.phone) : r.phone}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-400">لا يوجد</span>
+                            )}
+                            {!valid && (
+                              <div className="text-[11px] font-semibold text-red-600 flex items-center gap-1 mt-0.5">
+                                <AlertTriangle className="w-3 h-3" />
+                                الرقم غير صالح
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => sendWhatsapp(r)}
+                                aria-disabled={!valid}
+                                title={valid ? "إرسال تذكير واتساب" : "حدّث الرقم أولاً"}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold ${
+                                  valid
+                                    ? "bg-[#25D366] text-white hover:brightness-95"
+                                    : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                                }`}
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                <span>واتساب</span>
+                              </button>
+                              <button
+                                onClick={() => editPhone(r)}
+                                title="تحديث الرقم"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${
+                                  valid
+                                    ? "border-gray-300 text-gray-600 hover:bg-gray-50"
+                                    : "border-red-300 text-red-700 bg-red-50 hover:bg-red-100"
+                                }`}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>تحديث الرقم</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -682,7 +990,7 @@ export default function AdminDashboardPage() {
         {/* Table */}
         <div
           className={`bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden ${
-            rosterEnabled && view === "missing" ? "hidden" : ""
+            rosterEnabled && companyRoster.length > 0 && view === "missing" ? "hidden" : ""
           }`}
         >
           {fetchError ? (
@@ -809,6 +1117,11 @@ export default function AdminDashboardPage() {
                 <h4 className="text-xs font-bold text-gray-500 mb-2">
                   ملف الهوية الوطنية (توكلنا / أبشر)
                 </h4>
+                {!selectedTrainee.national_id_file_path ? (
+                  <div className="p-3 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500">
+                    لم يُرفق ملف هوية (سجل مستورد من الشركة)
+                  </div>
+                ) : (
                 <div className="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50">
                   <span className="text-sm font-medium text-obsidian-900 truncate">
                     {selectedTrainee.national_id_file_name}
@@ -832,6 +1145,7 @@ export default function AdminDashboardPage() {
                     </a>
                   </div>
                 </div>
+                )}
               </div>
 
               {/* Certificates List */}
@@ -853,6 +1167,7 @@ export default function AdminDashboardPage() {
                           {cert.certificate_number
                             ? `رقم الشهادة: ${cert.certificate_number}`
                             : cert.file_name}
+                          {cert.start_date ? ` — تاريخ البداية: ${cert.start_date} هـ` : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">

@@ -11,8 +11,10 @@ create table if not exists public.trainees (
   trainee_name_ar text not null,
   trainee_name_en text,
   phone text,
-  national_id_file_path text not null,
-  national_id_file_name text not null,
+  email text,
+  source text not null default 'portal',
+  national_id_file_path text,
+  national_id_file_name text,
   status text not null default 'pending' check (status in ('pending', 'approved', 'needs_review')),
   notes text,
   created_at timestamptz not null default now(),
@@ -26,6 +28,7 @@ create table if not exists public.certificates (
   course_name text not null,
   certificate_number text,
   completion_date text,
+  start_date text,
   file_path text not null,
   file_name text not null,
   created_at timestamptz not null default now()
@@ -51,6 +54,8 @@ create trigger trg_trainees_updated_at
 -- 4. Enable Row Level Security (server API uses service_role key)
 alter table public.trainees enable row level security;
 alter table public.certificates enable row level security;
+
+-- 4b. الشركات وأرقام الجوال المحدَّثة: انظر supabase/migrations/2026-12-21-multi-company.sql
 
 -- 5. Create private Storage bucket for trainee documents
 insert into storage.buckets (id, name, public)

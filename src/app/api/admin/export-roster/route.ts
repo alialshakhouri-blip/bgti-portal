@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { companyFileTag } from "@/lib/company";
+import { isValidSaPhone } from "@/lib/phone";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildXlsx, XlsxCell } from "@/lib/xlsx";
-import { loadRoster } from "@/lib/roster";
+import { filterRoster, loadRoster } from "@/lib/roster";
 
 interface TraineeRow {
   national_id: string;
@@ -18,14 +20,15 @@ const STATUS_AR: Record<string, string> = {
 };
 
 // ملف Excel بقائمة المتدربين المطلوبين: من أرسل ومن لم يرسل.
-export async function GET() {
+export async function GET(req: NextRequest) {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "غير مصرح." }, { status: 401 });
   }
 
   try {
     const supabase = getSupabaseAdmin();
-    const roster = await loadRoster(supabase);
+    const company = req.nextUrl.searchParams.get("company") || "all";
+    const roster = filterRoster(await loadRoster(supabase), company);
 
     const { data: trainees, error: tError } = await supabase
       .from("trainees")
@@ -42,6 +45,8 @@ export async function GET() {
       "الاسم",
       "رقم الهوية",
       "المجموعة",
+      "الشركة",
+      "الجوال",
       "هل أرسل؟",
       "عدد الشهادات",
       "تاريخ الإرسال",
@@ -59,6 +64,8 @@ export async function GET() {
         { v: r.name_ar },
         { v: r.national_id },
         { v: r.group_name || "" },
+        { v: r.company },
+        { v: r.phone || "", style: r.phone && !isValidSaPhone(r.phone) ? ("bad" as const) : undefined },
         { v: t ? "أرسل" : "لم يرسل", style },
         { v: t?.certificates?.length ?? 0 },
         {
@@ -72,7 +79,7 @@ export async function GET() {
 
     const buf = await buildXlsx(
       `أرسل ${sent} من ${roster.length}`,
-      [6, 38, 16, 16, 12, 14, 16, 16],
+      [6, 38, 16, 16, 22, 14, 12, 14, 16, 16],
       rows
     );
 
@@ -81,7 +88,7 @@ export async function GET() {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="Sinopec-10-Submission-Status-${new Date()
+        "Content-Disposition": `attachment; filename="${companyFileTag(company)}-Submission-Status-${new Date()
           .toISOString()
           .slice(0, 10)}.xlsx"`,
       },

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { canonicalCompany, companyFileTag } from "@/lib/company";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { csvEscape, getFileExtension, sanitizeSegment } from "@/lib/utils";
@@ -20,14 +21,14 @@ interface TraineeRow {
   trainee_name_ar: string;
   trainee_name_en: string | null;
   phone: string | null;
-  national_id_file_path: string;
-  national_id_file_name: string;
+  national_id_file_path: string | null;
+  national_id_file_name: string | null;
   status: string;
   created_at: string;
   certificates: CertRow[];
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "غير مصرح." }, { status: 401 });
   }
@@ -43,10 +44,14 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const trainees = (data || []) as TraineeRow[];
+    const company = req.nextUrl.searchParams.get("company") || "all";
+    const trainees = ((data || []) as TraineeRow[]).filter(
+      (t) => company === "all" || canonicalCompany(t.company_name) === company
+    );
+    const tag = companyFileTag(company);
 
     const lines: string[] = [
-      "Sinopec – Trainee Register,,,,,,,,,,,,,,",
+      `${tag} – Trainee Register,,,,,,,,,,,,,,`,
       '"Training records registered through Black Gold Training Institute (BGTI). Source: Manar & Tawakkalna/Absher Trainee Submissions.",,,,,,,,,,,,,,',
       ",,,,,,,,,,,,,,",
       "#,Company Name,id,Trainee Name (English),Trainee Name (Arabic),Course / Program Name,Training Category,Phone,Submission Date,National ID File,Current Training Status,الشهادة,ملف الشهادة,رقم الشهادة,الحالة",
@@ -54,8 +59,9 @@ export async function GET() {
 
     let rowNumber = 1;
     for (const t of trainees) {
-      const idExt = getFileExtension(t.national_id_file_name);
-      const idZipPath = `${t.national_id}\\الهوية الوطنية - ${t.national_id}.${idExt}`;
+      const idZipPath = t.national_id_file_name
+        ? `${t.national_id}\\الهوية الوطنية - ${t.national_id}.${getFileExtension(t.national_id_file_name)}`
+        : "";
       const subDate = t.created_at ? t.created_at.slice(0, 10) : "";
       const statusAr =
         t.status === "approved"
@@ -68,7 +74,7 @@ export async function GET() {
         lines.push(
           [
             rowNumber++,
-            t.company_name || "Sinopec",
+            canonicalCompany(t.company_name),
             t.national_id,
             t.trainee_name_en || "",
             t.trainee_name_ar,
@@ -95,7 +101,7 @@ export async function GET() {
           lines.push(
             [
               rowNumber++,
-              t.company_name || "Sinopec",
+              canonicalCompany(t.company_name),
               t.national_id,
               t.trainee_name_en || "",
               t.trainee_name_ar,
@@ -124,7 +130,7 @@ export async function GET() {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="BGTI-Sinopec-Trainees-${new Date().toISOString().slice(0, 10)}.csv"`,
+        "Content-Disposition": `attachment; filename="BGTI-${tag}-Trainees-${new Date().toISOString().slice(0, 10)}.csv"`,
       },
     });
   } catch (err) {

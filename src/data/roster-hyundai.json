@@ -1,0 +1,782 @@
+[
+ {
+  "national_id": "1139897894",
+  "name_ar": "ريان صالح عبدالرحمن السعد",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0563160778"
+ },
+ {
+  "national_id": "1092387230",
+  "name_ar": "عبدالله محمد علي الكواي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0564131618"
+ },
+ {
+  "national_id": "1128322995",
+  "name_ar": "عماد سعود عاتق الرشيدي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0501599011"
+ },
+ {
+  "national_id": "1131787275",
+  "name_ar": "عبداللطيف سعدي عاتق الرشيدي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0555736525"
+ },
+ {
+  "national_id": "1138795636",
+  "name_ar": "داوود عدنان داوود العيدان",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0500723716"
+ },
+ {
+  "national_id": "1130484791",
+  "name_ar": "محمد عبدالله سلمان الحمام",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0576996216"
+ },
+ {
+  "national_id": "1124018704",
+  "name_ar": "مشعل تركي مقبول الغامدي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0568309828"
+ },
+ {
+  "national_id": "1126625951",
+  "name_ar": "ريان محمد موسى حقوي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0555419915"
+ },
+ {
+  "national_id": "1125081974",
+  "name_ar": "احمد عبد الجليل الودعاني الدوسري",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0593096012"
+ },
+ {
+  "national_id": "1130839531",
+  "name_ar": "خالد بن عبدالله بن علي حقوي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0508670450"
+ },
+ {
+  "national_id": "1136817135",
+  "name_ar": "دانيال علي محمد المهنا",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0541550174"
+ },
+ {
+  "national_id": "1146258742",
+  "name_ar": "عبدالعزيز قاسم عبدالكريم الهزوم",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0550991117"
+ },
+ {
+  "national_id": "1139451056",
+  "name_ar": "مقتدى ابراهيم عيسي ال فضل",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0533680893"
+ },
+ {
+  "national_id": "1107078790",
+  "name_ar": "مشعل مبارك سلمان البنعلي",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0544892114"
+ },
+ {
+  "national_id": "1100412038",
+  "name_ar": "خالد خليفه راشد ابو عيكل",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0542870049"
+ },
+ {
+  "national_id": "1115109991",
+  "name_ar": "أحمد عادل أحمد بزرون",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0551062194"
+ },
+ {
+  "national_id": "1120718216",
+  "name_ar": "احمد يحيى ابراهيم السيد الهاشم",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0546128287"
+ },
+ {
+  "national_id": "1125048932",
+  "name_ar": "طويريق علي طويريق الشمري",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0536733864"
+ },
+ {
+  "national_id": "1117734622",
+  "name_ar": "علي بن يوسف الماس الفرحان",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0568195912"
+ },
+ {
+  "national_id": "1123269548",
+  "name_ar": "نواف فيصل راضي الخالدي",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0557779326"
+ },
+ {
+  "national_id": "1134516762",
+  "name_ar": "حيدر فتحي يوسف القروص",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0540694247"
+ },
+ {
+  "national_id": "1136753025",
+  "name_ar": "يوسف عبد الرزاق موسى ال باقر",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0559535761"
+ },
+ {
+  "national_id": "1103892145",
+  "name_ar": "مصطفى حبيب حسين الحليلي",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0578914571"
+ },
+ {
+  "national_id": "1130676362",
+  "name_ar": "سلمان سلطان محمد الرميان",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0541548759"
+ },
+ {
+  "national_id": "1117527125",
+  "name_ar": "رضا علي سلمان الجميع",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0544077266"
+ },
+ {
+  "national_id": "1130088782",
+  "name_ar": "علي حسن سعيد ال اسعيد",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0582331876"
+ },
+ {
+  "national_id": "1143165726",
+  "name_ar": "أحمد حبيب احمد ال محمود",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0532621307"
+ },
+ {
+  "national_id": "1078578802",
+  "name_ar": "عبدالرزاق أحمد جابر العلياني",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0541118847"
+ },
+ {
+  "national_id": "1135820213",
+  "name_ar": "عماد عبد العزيز هيجه ذوي حمد الزبيدي",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0556026513"
+ },
+ {
+  "national_id": "1110164348",
+  "name_ar": "مانع شبيب ابداح الخالدي",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0565542776"
+ },
+ {
+  "national_id": "1113882433",
+  "name_ar": "نواف محمد لا في الحربي",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0552524508"
+ },
+ {
+  "national_id": "1130773599",
+  "name_ar": "عمران محمد الصفار",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0576305510"
+ },
+ {
+  "national_id": "1129721427",
+  "name_ar": "عبدالمجيد بن خالد بن علي الرفاعي الزهراني",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0539507516"
+ },
+ {
+  "national_id": "1135508990",
+  "name_ar": "مهدي علي محمد الحمام",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0563805322"
+ },
+ {
+  "national_id": "1134637485",
+  "name_ar": "محمد عبدالله حسن البيابي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0507520005"
+ },
+ {
+  "national_id": "1133887347",
+  "name_ar": "حيدر علي عبدالله البابا",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0502432518"
+ },
+ {
+  "national_id": "1137837124",
+  "name_ar": "سلمان فيصل سلمان الحرز",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0547479129"
+ },
+ {
+  "national_id": "1135484697",
+  "name_ar": "فهد سالم جمعان ال حمضه",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0551073770"
+ },
+ {
+  "national_id": "1133755205",
+  "name_ar": "سلطان ماجد علي الزهراني",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0509436505"
+ },
+ {
+  "national_id": "1119901328",
+  "name_ar": "حسن غريب غزواني",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0535414924"
+ },
+ {
+  "national_id": "1135073425",
+  "name_ar": "نواف مبارك ريحان ال مساعد",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0545900460"
+ },
+ {
+  "national_id": "1156426361",
+  "name_ar": "تركي حسن غفيل المالكي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0534334979"
+ },
+ {
+  "national_id": "1138596380",
+  "name_ar": "منيف ملهي منيف العجمي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0532494014"
+ },
+ {
+  "national_id": "1139921561",
+  "name_ar": "علي مشاري علي العميره",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0541747918"
+ },
+ {
+  "national_id": "1137607923",
+  "name_ar": "فهد عبد الرحمن سالم الكريديس",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0544059342"
+ },
+ {
+  "national_id": "1139988529",
+  "name_ar": "مهند عبدالله محمد ال كمال",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0562150051"
+ },
+ {
+  "national_id": "1116033505",
+  "name_ar": "راكان سلطان محمد الرميان",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0558900790"
+ },
+ {
+  "national_id": "1126681582",
+  "name_ar": "عبدالودود عبدالله احمد الماجد",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0555977424"
+ },
+ {
+  "national_id": "1133188332",
+  "name_ar": "تركي سعد بن صياح الزعبي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0563663010"
+ },
+ {
+  "national_id": "1090214550",
+  "name_ar": "محمد فتحي المصلي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0540813402"
+ },
+ {
+  "national_id": "1133362002",
+  "name_ar": "مشعل سلطان مشعل العجمي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0504250506"
+ },
+ {
+  "national_id": "1127191680",
+  "name_ar": "جمال نبيل الطيب بيومي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0566791669"
+ },
+ {
+  "national_id": "1133341642",
+  "name_ar": "فهد سعد محمد الدوسري",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0550366456"
+ },
+ {
+  "national_id": "1127398731",
+  "name_ar": "جاسم نبيل قاسم الدوسري",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0556610879"
+ },
+ {
+  "national_id": "1126166402",
+  "name_ar": "يزيد عبد المحسن المشيرفي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0539438206"
+ },
+ {
+  "national_id": "1103149884",
+  "name_ar": "يزيد محمد عبدالرحمن بودي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0592112225"
+ },
+ {
+  "national_id": "1090730316",
+  "name_ar": "محمد ابراهيم صالح المزيعل",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0582276663"
+ },
+ {
+  "national_id": "1104078785",
+  "name_ar": "ماجد بن دهيم بن ابراهيم العرجاني العجمي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0502226911"
+ },
+ {
+  "national_id": "1126096666",
+  "name_ar": "محمد عايض عمير الشهراني",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0592796770"
+ },
+ {
+  "national_id": "1133390276",
+  "name_ar": "حمدان حمود حمدان الخالدي",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0532746602"
+ },
+ {
+  "national_id": "1126773421",
+  "name_ar": "محمد مبارك محمد مشني",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0581412160"
+ },
+ {
+  "national_id": "1005003114",
+  "name_ar": "حسين كاظم آل أنتيف",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0549906776"
+ },
+ {
+  "national_id": "1051232401",
+  "name_ar": "حسين عبدرب الأمير عبدالمحسن الشيوخ",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0554994429"
+ },
+ {
+  "national_id": "1080645573",
+  "name_ar": "علي كاضم عبدالوهاب ال نتيف",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0563020099"
+ },
+ {
+  "national_id": "1092184454",
+  "name_ar": "عقيل احمد حسن الجساس",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0500255390"
+ },
+ {
+  "national_id": "1066684166",
+  "name_ar": "ثامر مهدي رضي الجساس",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0558351845"
+ },
+ {
+  "national_id": "1076045572",
+  "name_ar": "حبيب علي حبيب الحبيب",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0568594724"
+ },
+ {
+  "national_id": "1099955625",
+  "name_ar": "سلمان ناصر سلمان آل مكي",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0565336366"
+ },
+ {
+  "national_id": "1074411081",
+  "name_ar": "حسان ابراهيم خليل غريوي",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0541944212"
+ },
+ {
+  "national_id": "1120165681",
+  "name_ar": "رضا حبيب علي ال عصيص",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0547220424"
+ },
+ {
+  "national_id": "1099910463",
+  "name_ar": "حسين عبد الاله الخباز",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0549460112"
+ },
+ {
+  "national_id": "1139004962",
+  "name_ar": "احمد جنيد حسن عسوني",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0533136373"
+ },
+ {
+  "national_id": "1114167701",
+  "name_ar": "صهيب محمد سليمان عبد",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0567002586"
+ },
+ {
+  "national_id": "1136425061",
+  "name_ar": "أيمن محمد إبراهيم كريري",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0556839190"
+ },
+ {
+  "national_id": "1139843369",
+  "name_ar": "رضا حسين يوسف القروص",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0539405801"
+ },
+ {
+  "national_id": "1122235094",
+  "name_ar": "علي فرج حسن حبيب السليم",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0562495807"
+ },
+ {
+  "national_id": "1128314034",
+  "name_ar": "حسين مهدي علي المشهد",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0559073381"
+ },
+ {
+  "national_id": "1118900479",
+  "name_ar": "نايف بدر الشمري",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0598581423"
+ },
+ {
+  "national_id": "1131939546",
+  "name_ar": "راكان سالم حمد العرجاني",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0554232044"
+ },
+ {
+  "national_id": "1120373178",
+  "name_ar": "محمد العتيبي",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0537449569"
+ },
+ {
+  "national_id": "1151077276",
+  "name_ar": "راكان بن هادي بن راشد بن حثلين العجمي",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0530906383"
+ },
+ {
+  "national_id": "1095015648",
+  "name_ar": "ابراهيم بن مبارك بن ابراهيم العرجاني العجمي",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0560611170"
+ },
+ {
+  "national_id": "1106059445",
+  "name_ar": "عبدالله بن علي بن راشد آل لزيز العجمي",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0539073751"
+ },
+ {
+  "national_id": "1113891079",
+  "name_ar": "نواف بن بداح بن محمد الشكري الدوسري",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0594636667"
+ },
+ {
+  "national_id": "1097718645",
+  "name_ar": "منيف بن محمد بن محسن العرجاني",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0533023721"
+ },
+ {
+  "national_id": "1120658123",
+  "name_ar": "فهد بن شافي بن شنيف بن طفلان العجمي",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0531303420"
+ },
+ {
+  "national_id": "1134784659",
+  "name_ar": "محمد بن بندر بن سعد الحمراني الهاجري",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0558254201"
+ },
+ {
+  "national_id": "1134070448",
+  "name_ar": "عباس خليل إبراهيم المنصور",
+  "group_name": "HYUNDAI - Construction Maintenance Supervisor",
+  "phone": "0576562121"
+ },
+ {
+  "national_id": "1107537852",
+  "name_ar": "حمد بن ظافر بن عايض الخنفري القحطاني",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0544419357"
+ },
+ {
+  "national_id": "1103571459",
+  "name_ar": "خالد فهيد بن عبدالله العجمي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0565137749"
+ },
+ {
+  "national_id": "1139875395",
+  "name_ar": "محمد مشعل سلطان العجمي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0535806060"
+ },
+ {
+  "national_id": "1118088564",
+  "name_ar": "عبدالله عايض محمد العجمي",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0545250936"
+ },
+ {
+  "national_id": "1111395586",
+  "name_ar": "سالم عبيد محمد الغيثاني المري",
+  "group_name": "HYUNDAI - Civil Supervisor",
+  "phone": "0557046254"
+ },
+ {
+  "national_id": "1132025352",
+  "name_ar": "علي حسين علي البناي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0546772024"
+ },
+ {
+  "national_id": "1119550331",
+  "name_ar": "فهد احمد حمد الخالدي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0503998966"
+ },
+ {
+  "national_id": "1007055245",
+  "name_ar": "محمد بن سعد بن عبدالعزيز الكري",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0508791176"
+ },
+ {
+  "national_id": "1097077075",
+  "name_ar": "نايف عبدالله نوار العتيبي",
+  "group_name": "HYUNDAI - Welding Inspector",
+  "phone": "0567112648"
+ },
+ {
+  "national_id": "1098143215",
+  "name_ar": "فرحان عبدالرحمن عبدالله المنصور",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0543070438"
+ },
+ {
+  "national_id": "1122634502",
+  "name_ar": "خالد محمد حمد الخالدي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0545788316"
+ },
+ {
+  "national_id": "1123302893",
+  "name_ar": "عبدالرحمن سعود مهناء الخالدي",
+  "group_name": "HYUNDAI - Mechanical Supervisor",
+  "phone": "0591311668"
+ },
+ {
+  "national_id": "1133456507",
+  "name_ar": "عبدالله سلمان عبدالله آل عباس",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0578534786"
+ },
+ {
+  "national_id": "1105190126",
+  "name_ar": "جاسم صالح كاظم المسبح",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0563751516"
+ },
+ {
+  "national_id": "1114878117",
+  "name_ar": "عبدالرحمن محمد عبدالرحمن المبرزي",
+  "group_name": "HYUNDAI - Mechanical Engineering Specialist",
+  "phone": "0568192232"
+ },
+ {
+  "national_id": "1130037086",
+  "name_ar": "فيصل مانع فلاح السبيعي",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0568115221"
+ },
+ {
+  "national_id": "1130282286",
+  "name_ar": "رائد معجب علي القحطاني",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0501957958"
+ },
+ {
+  "national_id": "1077458485",
+  "name_ar": "علي محمد علي الشيتي",
+  "group_name": "HYUNDAI - Mechanical Engineering Specialist",
+  "phone": "0538465328"
+ },
+ {
+  "national_id": "1100876661",
+  "name_ar": "محمد ناصر عبدالحي العبدالحي",
+  "group_name": "HYUNDAI - Mechanical Engineering Specialist",
+  "phone": "0562812794"
+ },
+ {
+  "national_id": "1111543581",
+  "name_ar": "محمد حامد عيضه الهلالي",
+  "group_name": "HYUNDAI - Mechanical Engineering Specialist",
+  "phone": "0582805301"
+ },
+ {
+  "national_id": "1138266802",
+  "name_ar": "محمد حسين علي البناي",
+  "group_name": "HYUNDAI - Mechanical Engineering Specialist",
+  "phone": "0564966251"
+ },
+ {
+  "national_id": "1134507407",
+  "name_ar": "باسل عطاالله بجاد المطيري",
+  "group_name": "HYUNDAI - Mechanical Engineering Specialist",
+  "phone": "0536531829"
+ },
+ {
+  "national_id": "1095750525",
+  "name_ar": "خالد سعد مبارك العصيمي",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0547100720"
+ },
+ {
+  "national_id": "1131227363",
+  "name_ar": "محمد فالح مبارك العجمي",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0537227764"
+ },
+ {
+  "national_id": "1138476302",
+  "name_ar": "حسن سلطان مشعل العجمي",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0504919296"
+ },
+ {
+  "national_id": "1113249948",
+  "name_ar": "محمد علي حمد المري",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0504767810"
+ },
+ {
+  "national_id": "1129644330",
+  "name_ar": "عبدالعزيز محمد فهيد ال رشيد",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0596241120"
+ },
+ {
+  "national_id": "1114375171",
+  "name_ar": "سعد فضل عبدالرحمن السبيعي",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0550961733"
+ },
+ {
+  "national_id": "1092295284",
+  "name_ar": "عيسى مهناء مغيض العساف",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0569693934"
+ },
+ {
+  "national_id": "1138653991",
+  "name_ar": "احمد مديد بن احمد المديد",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0551969862"
+ },
+ {
+  "national_id": "1125314219",
+  "name_ar": "إبراهيم بن ماضي بن فيحان السبيعي",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0537805461"
+ },
+ {
+  "national_id": "1123362343",
+  "name_ar": "مجاد عبدالله سعد القحطاني",
+  "group_name": "HYUNDAI - Mechanical Engineering Specialist",
+  "phone": "0509082722"
+ },
+ {
+  "national_id": "1138262462",
+  "name_ar": "محمد عبدالله محمد العجمي",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0503139965"
+ },
+ {
+  "national_id": "1139103517",
+  "name_ar": "كرار اشرف علي الهاشم",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0567729117"
+ },
+ {
+  "national_id": "1112451610",
+  "name_ar": "عبدالعزيز رشيد ادريس الدوسري",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0541544743"
+ },
+ {
+  "national_id": "1127390043",
+  "name_ar": "محمد بن صالح دخيل العوده",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0559288728"
+ },
+ {
+  "national_id": "1095216998",
+  "name_ar": "فيصل سيف ظافر المري",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0534966163"
+ },
+ {
+  "national_id": "1110955356",
+  "name_ar": "عبدالعزيز بن شايع بن محمد الكدادي الهاجري",
+  "group_name": "HYUNDAI - Construction Site Supervisor",
+  "phone": "0506552527"
+ },
+ {
+  "national_id": "1123444802",
+  "name_ar": "فيصل حبيب علي الميرزاء",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0563074472"
+ },
+ {
+  "national_id": "1135164570",
+  "name_ar": "حزام بن محمد بن حمد المري",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0501510941"
+ },
+ {
+  "national_id": "1137738033",
+  "name_ar": "سالم ناصر هادي القحطاني",
+  "group_name": "HYUNDAI - Maintenance Supervisor",
+  "phone": "0559970402"
+ },
+ {
+  "national_id": "1134840030",
+  "name_ar": "راشد سعيد علي المري",
+  "group_name": "HYUNDAI - Welder",
+  "phone": "0508263575"
+ }
+]

@@ -1,20 +1,64 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import fileRoster from "@/data/roster.json";
+import hyundaiRoster from "@/data/roster-hyundai.json";
+import dayaRoster from "@/data/roster-daya.json";
+import alicoRoster from "@/data/roster-alico.json";
+import { HYUNDAI_NAME, SINOPEC_NAME, canonicalCompany } from "@/lib/company";
 
 export interface RosterRow {
   national_id: string;
   name_ar: string;
   group_name: string | null;
+  company: string;
+  phone: string | null;
 }
 
-// قائمة المطلوبين: من جدول roster في Supabase إن وُجد، وإلا من الملف المرفق مع الكود.
-export async function loadRoster(supabase: SupabaseClient): Promise<RosterRow[]> {
-  const { data, error } = await supabase
-    .from("roster")
-    .select("national_id, name_ar, group_name")
-    .order("group_name", { ascending: true })
-    .order("name_ar", { ascending: true });
+type RawRow = {
+  national_id: string;
+  name_ar: string;
+  group_name?: string | null;
+  phone?: string | null;
+  company_name?: string | null;
+};
 
-  if (!error && data && data.length > 0) return data as RosterRow[];
-  return fileRoster as RosterRow[];
+// قائمة المطلوبين لكل شركة.
+// ساينوبك: من جدول roster في Supabase إن وُجد، وإلا من الملف المرفق مع الكود.
+// هونداي ودايا واليكو: من القوائم المرفقة مع الكود (src/data/roster-*.json).
+// أرقام الجوال المحدَّثة من لوحة الإدارة (contact_overrides) تتقدم على أرقام القوائم.
+export async function loadRoster(supabase: SupabaseClient): Promise<RosterRow[]> {
+  const { data, error } = await supabase.from("roster").select("*");
+  const sinopec = (!error && data && data.length > 0 ? data : fileRoster) as RawRow[];
+
+  const { data: overrides } = await supabase.from("contact_overrides").select("national_id, phone");
+  const phoneOf = new Map<string, string>(
+    ((overrides || []) as { national_id: string; phone: string }[]).map((o) => [o.national_id, o.phone])
+  );
+
+  // جدول roster في Supabase قد لا يحوي الجوال؛ نكمله من ملف ساينوبك المرفق
+  const filePhone = new Map<string, string>();
+  for (const r of fileRoster as RawRow[]) if (r.phone) filePhone.set(String(r.national_id), r.phone);
+
+  const toRow = (r: RawRow, fallbackCompany: string): RosterRow => ({
+    national_id: String(r.national_id),
+    name_ar: r.name_ar,
+    group_name: r.group_name ?? null,
+    company: canonicalCompany(r.company_name || fallbackCompany),
+    phone:
+      phoneOf.get(String(r.national_id)) ||
+      r.phone ||
+      filePhone.get(String(r.national_id)) ||
+      null,
+  });
+
+  return [
+    ...sinopec.map((r) => toRow(r, SINOPEC_NAME)),
+    ...(hyundaiRoster as RawRow[]).map((r) => toRow(r, HYUNDAI_NAME)),
+    ...(dayaRoster as RawRow[]).map((r) => toRow(r, "دايا")),
+    ...(alicoRoster as RawRow[]).map((r) => toRow(r, "اليكو")),
+  ].sort((a, b) => (a.group_name || "").localeCompare(b.group_name || "") || a.name_ar.localeCompare(b.name_ar));
+}
+
+export function filterRoster(roster: RosterRow[], company: string | null): RosterRow[] {
+  if (!company || company === "all") return roster;
+  return roster.filter((r) => r.company === company);
 }

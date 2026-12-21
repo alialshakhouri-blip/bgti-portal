@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -17,6 +17,8 @@ import {
 import { BUCKET_NAME } from "@/lib/bucket";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { normalizeDigits } from "@/lib/utils";
+import { DEFAULT_COMPANIES } from "@/lib/company";
+import { isValidSaPhone, normalizeSaPhone } from "@/lib/phone";
 
 const WHATSAPP_NUMBER = "966561621173";
 const WHATSAPP_DISPLAY = "0561621173";
@@ -39,7 +41,18 @@ export default function TraineePortal() {
   const [nationalId, setNationalId] = useState("");
   const [nameAr, setNameAr] = useState("");
   const [phone, setPhone] = useState("");
+  const [company, setCompany] = useState("");
+  const [companies, setCompanies] = useState<string[]>(DEFAULT_COMPANIES);
   const [idFile, setIdFile] = useState<File | null>(null);
+
+  useEffect(() => {
+    fetch("/api/companies")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.companies) && d.companies.length > 0) setCompanies(d.companies);
+      })
+      .catch(() => {});
+  }, []);
   const [certs, setCerts] = useState<CertItem[]>([{ id: "1", file: null }]);
 
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +74,14 @@ export default function TraineePortal() {
     }
     if (nameAr.trim().length < 3) {
       setError("اكتب اسمك الكامل بالعربي.");
+      return;
+    }
+    if (phone.trim() && !isValidSaPhone(phone)) {
+      setError("رقم الجوال غير صالح. اكتبه بصيغة 05xxxxxxxx.");
+      return;
+    }
+    if (!company) {
+      setError("اختر الشركة التي تعمل بها.");
       return;
     }
     setStep(2);
@@ -149,7 +170,8 @@ export default function TraineePortal() {
         body: JSON.stringify({
           national_id: cleanId,
           trainee_name_ar: nameAr.trim(),
-          phone: phone.trim(),
+          phone: phone.trim() ? normalizeSaPhone(phone) : "",
+          company_name: company,
           id_file: { path: urlData.id.path, name: idFile.name },
           certs: certFiles.map((f, i) => ({
             path: urlData.certs[i].path,
@@ -179,6 +201,7 @@ export default function TraineePortal() {
     setNationalId("");
     setNameAr("");
     setPhone("");
+    setCompany("");
     setIdFile(null);
     setCerts([{ id: "1", file: null }]);
     setError(null);
@@ -203,7 +226,9 @@ export default function TraineePortal() {
             <h1 className="text-base font-bold text-gold-300">
               معهد الذهب الأسود العالي للتدريب
             </h1>
-            <p className="text-xs text-gray-300">رفع الشهادات — شركة ساينوبك العاشرة</p>
+            <p className="text-xs text-gray-300">
+              رفع الشهادات{company ? ` — ${company}` : ""}
+            </p>
           </div>
         </div>
       </header>
@@ -361,10 +386,25 @@ export default function TraineePortal() {
             </div>
 
             <div>
-              <label className="block text-base font-bold mb-2">الشركة</label>
-              <div className="px-4 py-3.5 rounded-2xl bg-gray-100 text-lg font-semibold text-obsidian-900">
-                شركة ساينوبك العاشرة
-              </div>
+              <label htmlFor="company" className="block text-base font-bold mb-2">
+                الشركة
+              </label>
+              <select
+                id="company"
+                required
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                className={`${inputCls} ${company ? "text-obsidian-900" : "text-gray-400"}`}
+              >
+                <option value="" disabled>
+                  اختر شركتك
+                </option>
+                {companies.map((c) => (
+                  <option key={c} value={c} className="text-obsidian-900">
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex gap-3 pt-2">

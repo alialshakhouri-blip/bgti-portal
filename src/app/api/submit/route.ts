@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
 import { normalizeDigits } from "@/lib/utils";
+import { loadCompanies } from "@/lib/companies-server";
+import { isValidSaPhone, normalizeSaPhone } from "@/lib/phone";
 
 interface FileRef {
   path: string;
@@ -27,8 +29,20 @@ export async function POST(req: NextRequest) {
     const nationalId = normalizeDigits(String(body?.national_id || "")).replace(/\D/g, "");
     const traineeNameAr = String(body?.trainee_name_ar || "").trim();
     const traineeNameEn = String(body?.trainee_name_en || "").trim();
-    const phone = normalizeDigits(String(body?.phone || ""));
-    const companyName = "شركة ساينوبك العاشرة";
+    const rawPhone = String(body?.phone || "").trim();
+    if (rawPhone && !isValidSaPhone(rawPhone)) {
+      return NextResponse.json({ error: "رقم الجوال غير صالح." }, { status: 400 });
+    }
+    const phone = rawPhone ? normalizeSaPhone(rawPhone) : "";
+    const supabase = getSupabaseAdmin();
+
+    // الشركة يختارها المتدرب من قائمة الشركات المفعّلة
+    const { companies } = await loadCompanies(supabase);
+    const requested = String(body?.company_name || "").trim();
+    const companyName = companies.find((c) => c.active && c.name === requested)?.name;
+    if (!companyName) {
+      return NextResponse.json({ error: "اختر الشركة من القائمة." }, { status: 400 });
+    }
 
     if (!/^[12]\d{9}$/.test(nationalId)) {
       return NextResponse.json(
@@ -49,8 +63,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ملفات الشهادات غير صالحة." }, { status: 400 });
     }
     const certRefs = certs as FileRef[];
-
-    const supabase = getSupabaseAdmin();
 
     // تأكد أن الملفات رُفعت فعلاً
     const { data: listed, error: listError } = await supabase.storage

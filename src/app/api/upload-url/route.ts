@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
 import { getFileExtension, normalizeDigits } from "@/lib/utils";
+import { checkTraineeAccess } from "@/lib/trainee-access";
 
 const ALLOWED_EXT = new Set(["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif"]);
 const MAX_CERTS = 20;
@@ -34,6 +35,17 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = getSupabaseAdmin();
+
+    // لا روابط رفع إلا لرقم هوية مسجل في قائمة الشركة
+    const access = await checkTraineeAccess(
+      supabase,
+      nationalId,
+      String(body?.company_name || "").trim()
+    );
+    if (!access.ok) {
+      return NextResponse.json({ error: access.message }, { status: 403 });
+    }
+
     const ts = Date.now();
 
     const makeUrl = async (path: string) => {

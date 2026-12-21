@@ -3,6 +3,7 @@ import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
 import { normalizeDigits } from "@/lib/utils";
 import { loadCompanies } from "@/lib/companies-server";
 import { isValidSaPhone, normalizeSaPhone } from "@/lib/phone";
+import { checkTraineeAccess } from "@/lib/trainee-access";
 
 interface FileRef {
   path: string;
@@ -49,6 +50,10 @@ export async function POST(req: NextRequest) {
         { error: "رقم الهوية الوطنية يجب أن يتكون من 10 أرقام صحيحة." },
         { status: 400 }
       );
+    }
+    const access = await checkTraineeAccess(supabase, nationalId, companyName);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.message }, { status: 403 });
     }
     if (traineeNameAr.length < 3) {
       return NextResponse.json({ error: "يرجى إدخال الاسم الكامل بالعربية." }, { status: 400 });

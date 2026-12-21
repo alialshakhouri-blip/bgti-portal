@@ -56,6 +56,7 @@ export default function TraineePortal() {
   const [certs, setCerts] = useState<CertItem[]>([{ id: "1", file: null }]);
 
   const [error, setError] = useState<string | null>(null);
+  const [checkingId, setCheckingId] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState("");
   const [doneCount, setDoneCount] = useState(0);
@@ -66,7 +67,7 @@ export default function TraineePortal() {
 
   const cleanId = normalizeDigits(nationalId).replace(/\D/g, "");
 
-  const goNextFromData = () => {
+  const goNextFromData = async () => {
     setError(null);
     if (!/^[12]\d{9}$/.test(cleanId)) {
       setError("رقم الهوية يجب أن يكون 10 أرقام.");
@@ -84,7 +85,25 @@ export default function TraineePortal() {
       setError("اختر الشركة التي تعمل بها.");
       return;
     }
-    setStep(2);
+    // رقم الهوية لازم يكون مسجل في قائمة الشركة المختارة
+    setCheckingId(true);
+    try {
+      const res = await fetch("/api/check-id", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ national_id: cleanId, company_name: company }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || "تعذر التحقق من رقم الهوية. حاول مرة أخرى.");
+        return;
+      }
+      setStep(2);
+    } catch {
+      setError("تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.");
+    } finally {
+      setCheckingId(false);
+    }
   };
 
   const goNextFromId = () => {
@@ -132,6 +151,7 @@ export default function TraineePortal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           national_id: cleanId,
+          company_name: company,
           id_file_name: idFile.name,
           cert_file_names: certFiles.map((f) => f.name),
         }),
@@ -417,9 +437,10 @@ export default function TraineePortal() {
               </button>
               <button
                 onClick={goNextFromData}
-                className={`${bigBtn} bg-obsidian-900 text-gold-300 hover:bg-obsidian-800`}
+                disabled={checkingId}
+                className={`${bigBtn} bg-obsidian-900 text-gold-300 hover:bg-obsidian-800 disabled:opacity-60`}
               >
-                التالي
+                {checkingId ? "جاري التحقق..." : "التالي"}
                 <ArrowLeft className="w-5 h-5" />
               </button>
             </div>

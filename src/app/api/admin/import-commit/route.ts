@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
     const failed: { national_id: string; reason: string }[] = [];
     let saved = 0;
     let created = 0;
+    let skipped = 0;
 
     for (const id of ids) {
       const mine = clean.filter((c) => c.national_id === id);
@@ -99,8 +100,26 @@ export async function POST(req: NextRequest) {
         created++;
       }
 
+      // حماية من التكرار: شهادة بنفس اسم الدورة موجودة للمتدرب → لا تُضاف
+      let toInsert = mine;
+      if (found) {
+        const { data: have } = await supabase
+          .from("certificates")
+          .select("course_name")
+          .eq("trainee_id", traineeId);
+        const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+        const haveSet = new Set((have || []).map((h) => norm(String(h.course_name || ""))));
+        const dupes = mine.filter((c) => haveSet.has(norm(c.course_name)));
+        if (dupes.length > 0) {
+          await supabase.storage.from(BUCKET_NAME).remove(dupes.map((d) => d.file_path));
+          skipped += dupes.length;
+          toInsert = mine.filter((c) => !haveSet.has(norm(c.course_name)));
+        }
+        if (toInsert.length === 0) continue;
+      }
+
       const { error: certError } = await supabase.from("certificates").insert(
-        mine.map((c) => ({
+        toInsert.map((c) => ({
           trainee_id: traineeId,
           course_name: c.course_name,
           certificate_number: null,
@@ -113,10 +132,10 @@ export async function POST(req: NextRequest) {
         failed.push({ national_id: id, reason: "تعذر حفظ الشهادات" });
         continue;
       }
-      saved += mine.length;
+      saved += toInsert.length;
     }
 
-    return NextResponse.json({ saved, created, failed });
+    return NextResponse.json({ saved, created, skipped, failed });
   } catch (err) {
     console.error("import-commit error:", err);
     return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });

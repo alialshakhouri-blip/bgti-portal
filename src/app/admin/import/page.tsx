@@ -17,7 +17,7 @@ interface TraineeLite {
   national_id: string;
   trainee_name_ar: string;
   company_name: string;
-  certificates: { file_name: string }[];
+  certificates: { file_name: string; course_name?: string }[];
 }
 
 type RowStatus = "ok" | "dup" | "nomatch" | "noid" | "conflict";
@@ -60,6 +60,7 @@ export default function BulkImportPage() {
   const [result, setResult] = useState<{
     saved: number;
     created: number;
+    skipped?: number;
     failed: { national_id: string; reason: string }[];
   } | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -163,7 +164,12 @@ export default function BulkImportPage() {
           } else {
             who = r?.name_ar || t?.trainee_name_ar || "";
             company = r?.company || t?.company_name || "";
-            const dupExisting = t?.certificates?.some((c) => c.file_name === it.name);
+            const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+            const dupExisting = t?.certificates?.some(
+              (c) =>
+                c.file_name === it.name ||
+                (c.course_name && norm(c.course_name) === norm(course))
+            );
             const k = `${id}|${course}|${it.name}`;
             if (dupExisting || seen.has(k)) status = "dup";
             seen.add(k);
@@ -213,7 +219,7 @@ export default function BulkImportPage() {
     if (chosen.length === 0) return;
     setImporting(true);
     setResult(null);
-    const total = { saved: 0, created: 0, failed: [] as { national_id: string; reason: string }[] };
+    const total = { saved: 0, created: 0, skipped: 0, failed: [] as { national_id: string; reason: string }[] };
     try {
       const supabase = getSupabaseBrowser();
       const BATCH = 40;
@@ -282,6 +288,7 @@ export default function BulkImportPage() {
           if (!cRes.ok) throw new Error(c.error || "تعذر الحفظ.");
           total.saved += c.saved;
           total.created += c.created;
+          total.skipped += c.skipped || 0;
           total.failed.push(...c.failed);
         }
       }
@@ -402,6 +409,7 @@ export default function BulkImportPage() {
               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
               تم حفظ {result.saved} شهادة
               {result.created > 0 && <span>— وإنشاء {result.created} سجل متدرب جديد</span>}
+              {!!result.skipped && <span>— وتخطّي {result.skipped} مكررة</span>}
             </div>
             {result.failed.length > 0 && (
               <div className="mt-2 text-amber-800">

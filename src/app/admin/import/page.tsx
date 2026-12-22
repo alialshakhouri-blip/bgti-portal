@@ -115,7 +115,7 @@ export default function BulkImportPage() {
           const zip = await JSZip.loadAsync(f);
           zip.forEach((relPath, entry) => {
             if (entry.dir) return;
-            const name = relPath.split("/").pop() || relPath;
+            const name = relPath.split(/[\\/]/).pop() || relPath;
             if (!isPdf(name) && !isImg(name)) return;
             items.push({ path: relPath, name, getBlob: () => entry.async("blob") });
           });

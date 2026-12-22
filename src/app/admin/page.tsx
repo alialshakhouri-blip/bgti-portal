@@ -873,6 +873,13 @@ export default function AdminDashboardPage() {
                       : `من لم يرسل (${missingAll.length})`}
                   </span>
                 </button>
+                <Link
+                  href="/admin/import"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gold-50 text-gold-700 border border-gold-300 text-xs sm:text-sm font-bold hover:bg-gold-100 transition"
+                >
+                  <FolderArchive className="w-4 h-4" />
+                  <span>رفع شهادات بالجملة</span>
+                </Link>
                 <a
                   href={`/api/admin/export-roster${companyQuery}`}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition shadow-sm"

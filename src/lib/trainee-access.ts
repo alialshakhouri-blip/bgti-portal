@@ -36,5 +36,11 @@ export async function checkTraineeAccess(
   if (rows.length > 0 || existing) {
     return { ok: false, reason: "other_company", message: ACCESS_MESSAGES.other_company };
   }
+
+  // شركة أضافتها الإدارة ولم تُرفع لها قائمة أسماء بعد: نسمح بالتسجيل
+  // (وإلا لن يستطيع أي متدرب من هذه الشركة المتابعة).
+  const companyHasRoster = roster.some((r) => r.company === wanted);
+  if (!companyHasRoster) return { ok: true, company: wanted };
+
   return { ok: false, reason: "not_found", message: ACCESS_MESSAGES.not_found };
 }

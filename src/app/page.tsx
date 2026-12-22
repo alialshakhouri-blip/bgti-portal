@@ -17,6 +17,7 @@ import {
 import { BUCKET_NAME } from "@/lib/bucket";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { normalizeDigits } from "@/lib/utils";
+import { compressFile } from "@/lib/compress";
 import { DEFAULT_COMPANIES } from "@/lib/company";
 import { isValidSaPhone, normalizeSaPhone } from "@/lib/phone";
 
@@ -149,6 +150,10 @@ export default function TraineePortal() {
 
     setSubmitting(true);
     try {
+      setProgress("جاري ضغط الصور...");
+      const idUp = await compressFile(idFile);
+      const certUp = await Promise.all(certFiles.map((f) => compressFile(f)));
+
       setProgress("جاري التجهيز...");
       const urlRes = await fetch("/api/upload-url", {
         method: "POST",
@@ -156,8 +161,8 @@ export default function TraineePortal() {
         body: JSON.stringify({
           national_id: cleanId,
           company_name: company,
-          id_file_name: idFile.name,
-          cert_file_names: certFiles.map((f) => f.name),
+          id_file_name: idUp.name,
+          cert_file_names: certUp.map((f) => f.name),
         }),
       });
       const urlData = await urlRes.json().catch(() => null);
@@ -180,11 +185,11 @@ export default function TraineePortal() {
       };
 
       setProgress("جاري رفع الهوية...");
-      await upload(urlData.id, idFile);
+      await upload(urlData.id, idUp);
 
-      for (let i = 0; i < certFiles.length; i++) {
-        setProgress(`جاري رفع الشهادة ${i + 1} من ${certFiles.length}...`);
-        await upload(urlData.certs[i], certFiles[i]);
+      for (let i = 0; i < certUp.length; i++) {
+        setProgress(`جاري رفع الشهادة ${i + 1} من ${certUp.length}...`);
+        await upload(urlData.certs[i], certUp[i]);
       }
 
       setProgress("جاري حفظ البيانات...");
@@ -196,8 +201,8 @@ export default function TraineePortal() {
           trainee_name_ar: nameAr.trim(),
           phone: normalizeSaPhone(phone),
           company_name: company,
-          id_file: { path: urlData.id.path, name: idFile.name },
-          certs: certFiles.map((f, i) => ({
+          id_file: { path: urlData.id.path, name: idUp.name },
+          certs: certUp.map((f, i) => ({
             path: urlData.certs[i].path,
             name: f.name,
           })),

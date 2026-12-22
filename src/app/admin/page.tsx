@@ -25,6 +25,7 @@ import {
   Building2,
   Pencil,
   AlertTriangle,
+  Filter,
 } from "lucide-react";
 import {
   Company,
@@ -270,16 +271,30 @@ export default function AdminDashboardPage() {
     setDlOptionsOpen(true);
   };
 
-  const handleDownloadZip = async () => {
+  // تنزيل سريع: كل ملفات الشركة المعروضة حالياً بدون أي اختيار
+  const quickDownload = () =>
+    handleDownloadZip({ company, status: "all", source: "all" });
+
+  const handleDownloadZip = async (
+    opts?: { company: string; status: string; source: "all" | "portal" | "import" }
+  ) => {
     // يبني الـ ZIP داخل المتصفح: الملفات تُنزَّل مباشرة من Supabase بروابط موقّعة
     // (بدون المرور بحدود الحجم والوقت في Vercel).
-    const list = downloadList;
+    const o = opts ?? { company: dlCompany, status: dlStatus, source: dlSource };
+    const list = opts
+      ? trainees.filter(
+          (t) =>
+            (o.company === "all" || canonicalCompany(t.company_name) === o.company) &&
+            (o.status === "all" || t.status === o.status) &&
+            (o.source === "all" || (o.source === "import" ? isImported(t) : !isImported(t)))
+        )
+      : downloadList;
     if (list.length === 0) return;
     setDlOptionsOpen(false);
-    const tag = companyFileTag(dlCompany);
-    const srcTag = dlSource === "import" ? "-Imported" : dlSource === "portal" ? "-Portal" : "";
+    const tag = companyFileTag(o.company);
+    const srcTag = o.source === "import" ? "-Imported" : o.source === "portal" ? "-Portal" : "";
     const fileName = `BGTI-${tag}${srcTag}-Trainees-${new Date().toISOString().slice(0, 10)}.zip`;
-    const byCompany = dlCompany === "all";
+    const byCompany = o.company === "all";
     setDl({ ...IDLE_DOWNLOAD, phase: "links", trainees: list.length, startedAt: Date.now(), fileName });
     try {
       const JSZip = (await import("jszip")).default;
@@ -826,7 +841,7 @@ export default function AdminDashboardPage() {
             </a>
 
             <button
-              onClick={openDownloadOptions}
+              onClick={quickDownload}
               disabled={downloadingZip || trainees.length === 0}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-obsidian-950 text-gold-300 text-xs sm:text-sm font-bold hover:bg-obsidian-800 disabled:opacity-50 transition shadow-sm"
             >
@@ -835,7 +850,15 @@ export default function AdminDashboardPage() {
               ) : (
                 <FolderArchive className="w-4 h-4" />
               )}
-              <span>{downloadingZip ? "جاري التنزيل..." : "تنزيل الملف المضغوط (ZIP)"}</span>
+              <span>{downloadingZip ? "جاري التنزيل..." : "تنزيل"}</span>
+            </button>
+            <button
+              onClick={openDownloadOptions}
+              disabled={downloadingZip || trainees.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-obsidian-900 border border-gray-300 text-xs sm:text-sm font-bold hover:bg-gray-50 disabled:opacity-50 transition"
+            >
+              <Filter className="w-4 h-4" />
+              <span>تنزيل مخصص (فلترة)</span>
             </button>
           </div>
         </div>
@@ -1368,7 +1391,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <button
-              onClick={handleDownloadZip}
+              onClick={() => handleDownloadZip()}
               disabled={downloadList.length === 0}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-obsidian-950 text-gold-300 font-bold disabled:opacity-50"
             >

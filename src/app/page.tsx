@@ -134,11 +134,8 @@ export default function TraineePortal() {
   const handleSubmit = async () => {
     setError(null);
     const files = certs.map((c) => c.file);
-    if (files.some((f) => !f)) {
-      setError("اختر ملف الشهادة لكل بطاقة، أو احذف البطاقة الفارغة.");
-      return;
-    }
-    const certFiles = files as File[];
+    // الشهادة اختيارية: البطاقات الفارغة تُتجاهل
+    const certFiles = files.filter((f): f is File => Boolean(f));
     if (certFiles.some((f) => f.size > MAX_FILE_SIZE)) {
       setError("حجم إحدى الشهادات أكبر من 50 ميجابايت.");
       return;
@@ -358,6 +355,12 @@ export default function TraineePortal() {
                   نزّلتها، أكمل
                 </button>
                 <button
+                  onClick={() => setStep(1)}
+                  className={`${bigBtn} bg-white text-obsidian-900 border-2 border-gray-300 hover:bg-gray-50`}
+                >
+                  أكمل برفع الهوية فقط
+                </button>
+                <button
                   onClick={() => setNotDownloaded(false)}
                   className="w-full text-sm text-gray-500 underline"
                 >
@@ -513,10 +516,10 @@ export default function TraineePortal() {
           <div className="bg-white rounded-3xl border border-gray-200 p-6 shadow-sm space-y-5">
             <div>
               <h2 className="text-2xl font-extrabold text-obsidian-900">
-                شهادات منصة منار
+                شهادات منصة منار (اختياري)
               </h2>
               <p className="text-base text-gray-600 mt-1">
-                ارفع ملف كل شهادة (PDF أو صورة)
+                ارفع ملف كل شهادة (PDF أو صورة)، أو أرسل الهوية فقط
               </p>
             </div>
 
@@ -585,7 +588,7 @@ export default function TraineePortal() {
                     <span className="text-base">{progress}</span>
                   </>
                 ) : (
-                  "إرسال"
+                  certs.some((c) => c.file) ? "إرسال" : "إرسال بدون شهادة"
                 )}
               </button>
             </div>
@@ -602,7 +605,7 @@ export default function TraineePortal() {
               تم الإرسال بنجاح
             </h2>
             <p className="text-base text-gray-600 mb-6">
-              تم حفظ هويتك و{doneCount} شهادة. شكراً لك.
+              {doneCount > 0 ? `تم حفظ هويتك و${doneCount} شهادة.` : "تم حفظ هويتك."} شكراً لك.
             </p>
             <button
               onClick={reset}

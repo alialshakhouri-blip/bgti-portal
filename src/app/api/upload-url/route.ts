@@ -20,8 +20,9 @@ export async function POST(req: NextRequest) {
     if (!/^[12]\d{9}$/.test(nationalId)) {
       return NextResponse.json({ error: "رقم الهوية يجب أن يتكون من 10 أرقام." }, { status: 400 });
     }
-    if (certNames.length === 0 || certNames.length > MAX_CERTS) {
-      return NextResponse.json({ error: "يجب إرفاق شهادة واحدة على الأقل." }, { status: 400 });
+    // الشهادات اختيارية
+    if (certNames.length > MAX_CERTS) {
+      return NextResponse.json({ error: "عدد الشهادات كبير جداً." }, { status: 400 });
     }
 
     const all = [idFileName, ...certNames];

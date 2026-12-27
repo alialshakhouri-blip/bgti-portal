@@ -67,7 +67,8 @@ export async function POST(req: NextRequest) {
     if (!validRef(idFile, nationalId)) {
       return NextResponse.json({ error: "ملف الهوية غير صالح." }, { status: 400 });
     }
-    if (certs.length === 0 || !certs.every((c) => validRef(c, nationalId))) {
+    // الشهادات اختيارية
+    if (!certs.every((c) => validRef(c, nationalId))) {
       return NextResponse.json({ error: "ملفات الشهادات غير صالحة." }, { status: 400 });
     }
     const certRefs = certs as FileRef[];
@@ -124,7 +125,8 @@ export async function POST(req: NextRequest) {
       file_name: c.name,
     }));
 
-    const { error: certsError } = await supabase.from("certificates").insert(rows);
+    const { error: certsError } =
+      rows.length > 0 ? await supabase.from("certificates").insert(rows) : { error: null };
     if (certsError) {
       console.error("Certs insert error:", certsError);
       return NextResponse.json(

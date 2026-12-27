@@ -151,7 +151,8 @@ export default function TraineePortal() {
     setSubmitting(true);
     try {
       setProgress("جاري ضغط الصور...");
-      const idUp = await compressFile(idFile);
+      // الهوية تُرفع بجودتها الأصلية بدون ضغط حتى تبقى واضحة
+      const idUp = idFile;
       const certUp = await Promise.all(certFiles.map((f) => compressFile(f)));
 
       setProgress("جاري التجهيز...");

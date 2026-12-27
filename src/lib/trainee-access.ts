@@ -20,6 +20,11 @@ export async function checkTraineeAccess(
   company: string
 ): Promise<AccessResult> {
   const wanted = canonicalCompany(company);
+  // ربط رقم الهوية بقائمة الشركة موقوف بطلب الإدارة: يُقبل أي رقم هوية.
+  // لإعادة الشرط غيّر القيمة إلى true.
+  const REQUIRE_ROSTER: boolean = false;
+  if (!REQUIRE_ROSTER) return { ok: true, company: wanted };
+
   const roster = await loadRoster(supabase);
   const rows = roster.filter((r) => r.national_id === nationalId);
   if (rows.some((r) => r.company === wanted)) return { ok: true, company: wanted };

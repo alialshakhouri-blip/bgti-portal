@@ -1,10 +1,11 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { loadRoster } from "@/lib/roster";
 import { canonicalCompany } from "@/lib/company";
+import { OPEN_COMPANIES } from "@/lib/open-companies";
 
 export type AccessResult =
   | { ok: true; company: string }
-  | { ok: false; reason: "not_found" | "other_company"; message: string };
+  | { ok: false; reason: "not_found" | "other_company" | "closed"; message: string };
 
 export const ACCESS_MESSAGES = {
   not_found:
@@ -20,6 +21,9 @@ export async function checkTraineeAccess(
   company: string
 ): Promise<AccessResult> {
   const wanted = canonicalCompany(company);
+  if (!OPEN_COMPANIES.includes(wanted)) {
+    return { ok: false, reason: "closed", message: "الرفع مغلق حالياً لهذه الشركة. تواصل مع المعهد." };
+  }
   // ربط رقم الهوية بقائمة الشركة موقوف بطلب الإدارة: يُقبل أي رقم هوية.
   // لإعادة الشرط غيّر القيمة إلى true.
   const REQUIRE_ROSTER: boolean = false;

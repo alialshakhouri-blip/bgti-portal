@@ -18,7 +18,7 @@ import { BUCKET_NAME } from "@/lib/bucket";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { normalizeDigits } from "@/lib/utils";
 import { compressFile } from "@/lib/compress";
-import { DEFAULT_COMPANIES } from "@/lib/company";
+import { OPEN_COMPANIES } from "@/lib/open-companies";
 import { isValidSaPhone, normalizeSaPhone } from "@/lib/phone";
 
 const WHATSAPP_NUMBER = "966561621173";
@@ -43,7 +43,7 @@ export default function TraineePortal() {
   const [nameAr, setNameAr] = useState("");
   const [phone, setPhone] = useState("");
   const [company, setCompany] = useState("");
-  const [companies, setCompanies] = useState<string[]>(DEFAULT_COMPANIES);
+  const [companies, setCompanies] = useState<string[]>(OPEN_COMPANIES);
   const [idFile, setIdFile] = useState<File | null>(null);
 
   useEffect(() => {

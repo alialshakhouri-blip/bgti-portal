@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { loadCompanies } from "@/lib/companies-server";
-import { DEFAULT_COMPANIES } from "@/lib/company";
+import { OPEN_COMPANIES } from "@/lib/open-companies";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +10,9 @@ export async function GET() {
   try {
     const { companies } = await loadCompanies(getSupabaseAdmin());
     return NextResponse.json({
-      companies: companies.filter((c) => c.active).map((c) => c.name),
+      companies: companies.filter((c) => c.active && OPEN_COMPANIES.includes(c.name)).map((c) => c.name),
     });
   } catch {
-    return NextResponse.json({ companies: DEFAULT_COMPANIES });
+    return NextResponse.json({ companies: OPEN_COMPANIES });
   }
 }

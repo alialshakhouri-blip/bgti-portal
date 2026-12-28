@@ -1,4 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js";
+import { rosterCompany } from "@/lib/open-roster";
 
 const PAGE = 1000;
 
@@ -14,7 +15,13 @@ export async function fetchAllTrainees(supabase: SupabaseClient, ascending = fal
       .order("id", { ascending: true })
       .range(from, from + PAGE - 1);
     if (error) return { data: null, error };
-    all.push(...(data || []));
+    // يظهر المتدرب تحت شركته الصحيحة في اللوحة والتصدير، دون تعديل قاعدة البيانات
+    all.push(
+      ...(data || []).map((t) => ({
+        ...t,
+        company_name: rosterCompany(t.national_id) || t.company_name,
+      }))
+    );
     if (!data || data.length < PAGE) return { data: all, error: null };
   }
 }

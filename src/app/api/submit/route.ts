@@ -4,6 +4,7 @@ import { normalizeDigits } from "@/lib/utils";
 import { loadCompanies } from "@/lib/companies-server";
 import { isValidSaPhone, normalizeSaPhone } from "@/lib/phone";
 import { checkTraineeAccess } from "@/lib/trainee-access";
+import { rosterCompany } from "@/lib/open-roster";
 import { STATEMENT_SOURCE } from "@/lib/statements";
 
 interface FileRef {
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
       .upsert(
         {
           national_id: nationalId,
-          company_name: companyName,
+          company_name: rosterCompany(nationalId) || companyName,
           trainee_name_ar: traineeNameAr,
           trainee_name_en: traineeNameEn || null,
           phone: phone || null,

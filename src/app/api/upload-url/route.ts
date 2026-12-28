@@ -20,12 +20,12 @@ export async function POST(req: NextRequest) {
     if (!/^[12]\d{9}$/.test(nationalId)) {
       return NextResponse.json({ error: "رقم الهوية يجب أن يتكون من 10 أرقام." }, { status: 400 });
     }
-    // الشهادات اختيارية
+    // الهوية والشهادات اختيارية
     if (certNames.length > MAX_CERTS) {
       return NextResponse.json({ error: "عدد الشهادات كبير جداً." }, { status: 400 });
     }
 
-    const all = [idFileName, ...certNames];
+    const all = [...(idFileName ? [idFileName] : []), ...certNames];
     for (const name of all) {
       if (!ALLOWED_EXT.has(getFileExtension(name))) {
         return NextResponse.json(
@@ -57,9 +57,9 @@ export async function POST(req: NextRequest) {
       return { path: data.path, token: data.token };
     };
 
-    const idItem = await makeUrl(
-      `${nationalId}/national-id-${ts}.${getFileExtension(idFileName)}`
-    );
+    const idItem = idFileName
+      ? await makeUrl(`${nationalId}/national-id-${ts}.${getFileExtension(idFileName)}`)
+      : null;
     const certItems = [];
     for (let i = 0; i < certNames.length; i++) {
       certItems.push(

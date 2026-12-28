@@ -4,6 +4,7 @@ import { normalizeDigits } from "@/lib/utils";
 import { loadCompanies } from "@/lib/companies-server";
 import { isValidSaPhone, normalizeSaPhone } from "@/lib/phone";
 import { checkTraineeAccess } from "@/lib/trainee-access";
+import { STATEMENT_SOURCE } from "@/lib/statements";
 
 interface FileRef {
   path: string;
@@ -62,9 +63,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "يرجى إدخال الاسم الكامل بالعربية." }, { status: 400 });
     }
 
-    const idFile = body?.id_file;
+    const idFile: FileRef | null = body?.id_file || null;
     const certs: unknown[] = Array.isArray(body?.certs) ? body.certs : [];
-    if (!validRef(idFile, nationalId)) {
+    // الهوية اختيارية
+    if (idFile && !validRef(idFile, nationalId)) {
       return NextResponse.json({ error: "ملف الهوية غير صالح." }, { status: 400 });
     }
     // الشهادات اختيارية
@@ -82,7 +84,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "تعذر التحقق من الملفات المرفوعة." }, { status: 500 });
     }
     const existing = new Set((listed || []).map((f) => `${nationalId}/${f.name}`));
-    for (const ref of [idFile, ...certRefs]) {
+    for (const ref of [...(idFile ? [idFile] : []), ...certRefs]) {
       if (!existing.has(ref.path)) {
         return NextResponse.json(
           { error: "لم يكتمل رفع أحد الملفات. أعد المحاولة." },
@@ -90,6 +92,13 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+
+    // سجل أنشأته الإدارة لإفادة فقط يصبح إرسالاً من البوابة
+    const { data: previous } = await supabase
+      .from("trainees")
+      .select("*")
+      .eq("national_id", nationalId)
+      .maybeSingle();
 
     const { data: trainee, error: traineeError } = await supabase
       .from("trainees")
@@ -100,8 +109,11 @@ export async function POST(req: NextRequest) {
           trainee_name_ar: traineeNameAr,
           trainee_name_en: traineeNameEn || null,
           phone: phone || null,
-          national_id_file_path: idFile.path,
-          national_id_file_name: idFile.name,
+          // بدون ملف هوية: لا نرسل الحقلين حتى يبقى الملف المحفوظ سابقاً
+          ...(idFile
+            ? { national_id_file_path: idFile.path, national_id_file_name: idFile.name }
+            : {}),
+          ...(previous?.source === STATEMENT_SOURCE ? { source: "portal" } : {}),
           status: "pending",
         },
         { onConflict: "national_id" }

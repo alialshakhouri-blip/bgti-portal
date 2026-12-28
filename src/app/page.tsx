@@ -61,6 +61,7 @@ export default function TraineePortal() {
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState("");
   const [doneCount, setDoneCount] = useState(0);
+  const [sentId, setSentId] = useState(false);
 
   const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
     "السلام عليكم، أحتاج مساعدة في بوابة رفع الشهادات - معهد الذهب الأسود"
@@ -113,11 +114,8 @@ export default function TraineePortal() {
 
   const goNextFromId = () => {
     setError(null);
-    if (!idFile) {
-      setError("اختر صورة الهوية أو ملف PDF.");
-      return;
-    }
-    if (idFile.size > MAX_FILE_SIZE) {
+    // الهوية اختيارية
+    if (idFile && idFile.size > MAX_FILE_SIZE) {
       setError("حجم ملف الهوية أكبر من 50 ميجابايت.");
       return;
     }
@@ -140,11 +138,6 @@ export default function TraineePortal() {
       setError("حجم إحدى الشهادات أكبر من 50 ميجابايت.");
       return;
     }
-    if (!idFile) {
-      setStep(2);
-      return;
-    }
-
     setSubmitting(true);
     try {
       setProgress("جاري ضغط الصور...");
@@ -159,7 +152,7 @@ export default function TraineePortal() {
         body: JSON.stringify({
           national_id: cleanId,
           company_name: company,
-          id_file_name: idUp.name,
+          id_file_name: idUp?.name || "",
           cert_file_names: certUp.map((f) => f.name),
         }),
       });
@@ -182,8 +175,10 @@ export default function TraineePortal() {
         if (upErr) throw new Error(upErr.message);
       };
 
-      setProgress("جاري رفع الهوية...");
-      await upload(urlData.id, idUp);
+      if (idUp) {
+        setProgress("جاري رفع الهوية...");
+        await upload(urlData.id, idUp);
+      }
 
       for (let i = 0; i < certUp.length; i++) {
         setProgress(`جاري رفع الشهادة ${i + 1} من ${certUp.length}...`);
@@ -199,7 +194,7 @@ export default function TraineePortal() {
           trainee_name_ar: nameAr.trim(),
           phone: normalizeSaPhone(phone),
           company_name: company,
-          id_file: { path: urlData.id.path, name: idUp.name },
+          id_file: idUp ? { path: urlData.id.path, name: idUp.name } : null,
           certs: certUp.map((f, i) => ({
             path: urlData.certs[i].path,
             name: f.name,
@@ -212,6 +207,7 @@ export default function TraineePortal() {
         return;
       }
       setDoneCount(data.certificates_count);
+      setSentId(Boolean(idUp));
       setStep(4);
     } catch (e) {
       console.error(e);
@@ -358,7 +354,7 @@ export default function TraineePortal() {
                   onClick={() => setStep(1)}
                   className={`${bigBtn} bg-white text-obsidian-900 border-2 border-gray-300 hover:bg-gray-50`}
                 >
-                  أكمل برفع الهوية فقط
+                  أكمل بدون شهادة
                 </button>
                 <button
                   onClick={() => setNotDownloaded(false)}
@@ -465,7 +461,7 @@ export default function TraineePortal() {
           <div className="bg-white rounded-3xl border border-gray-200 p-6 shadow-sm space-y-5">
             <div>
               <h2 className="text-2xl font-extrabold text-obsidian-900">
-                صورة الهوية الوطنية
+                صورة الهوية الوطنية (اختياري)
               </h2>
               <p className="text-base text-gray-600 mt-1">
                 من تطبيق توكلنا أو أبشر — صورة واضحة أو PDF
@@ -504,7 +500,7 @@ export default function TraineePortal() {
                 onClick={goNextFromId}
                 className={`${bigBtn} bg-obsidian-900 text-gold-300 hover:bg-obsidian-800`}
               >
-                التالي
+                {idFile ? "التالي" : "تخطي"}
                 <ArrowLeft className="w-5 h-5" />
               </button>
             </div>
@@ -519,7 +515,7 @@ export default function TraineePortal() {
                 شهادات منصة منار (اختياري)
               </h2>
               <p className="text-base text-gray-600 mt-1">
-                ارفع ملف كل شهادة (PDF أو صورة)، أو أرسل الهوية فقط
+                ارفع ملف كل شهادة (PDF أو صورة)، أو أرسل بدون شهادة
               </p>
             </div>
 
@@ -605,7 +601,14 @@ export default function TraineePortal() {
               تم الإرسال بنجاح
             </h2>
             <p className="text-base text-gray-600 mb-6">
-              {doneCount > 0 ? `تم حفظ هويتك و${doneCount} شهادة.` : "تم حفظ هويتك."} شكراً لك.
+              {doneCount > 0
+                ? sentId
+                  ? `تم حفظ هويتك و${doneCount} شهادة.`
+                  : `تم حفظ بياناتك و${doneCount} شهادة.`
+                : sentId
+                  ? "تم حفظ هويتك."
+                  : "تم حفظ بياناتك."}{" "}
+              شكراً لك.
             </p>
             <button
               onClick={reset}

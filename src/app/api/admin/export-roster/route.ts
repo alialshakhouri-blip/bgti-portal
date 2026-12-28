@@ -5,12 +5,16 @@ import { isAdminAuthenticated } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildXlsx, XlsxCell } from "@/lib/xlsx";
 import { filterRoster, loadRoster } from "@/lib/roster";
+import { fetchAllTrainees } from "@/lib/trainees-server";
+import { hasSubmitted, onlyCerts, onlyStatements } from "@/lib/statements";
 
 interface TraineeRow {
   national_id: string;
   status: string;
   created_at: string;
-  certificates: { id: string }[] | null;
+  source?: string | null;
+  national_id_file_path: string | null;
+  certificates: { id: string; file_path: string }[] | null;
 }
 
 const STATUS_AR: Record<string, string> = {
@@ -30,9 +34,7 @@ export async function GET(req: NextRequest) {
     const company = req.nextUrl.searchParams.get("company") || "all";
     const roster = filterRoster(await loadRoster(supabase), company);
 
-    const { data: trainees, error: tError } = await supabase
-      .from("trainees")
-      .select("national_id, status, created_at, certificates(id)");
+    const { data: trainees, error: tError } = await fetchAllTrainees(supabase);
     if (tError) {
       return NextResponse.json({ error: tError.message }, { status: 500 });
     }
@@ -49,6 +51,7 @@ export async function GET(req: NextRequest) {
       "الجوال",
       "هل أرسل؟",
       "عدد الشهادات",
+      "عدد الإفادات",
       "تاريخ الإرسال",
       "حالة المراجعة",
     ].map((v) => ({ v, style: "header" as const }));
@@ -56,7 +59,8 @@ export async function GET(req: NextRequest) {
     const rows: XlsxCell[][] = [header];
     let sent = 0;
     roster.forEach((r, i) => {
-      const t = byId.get(r.national_id);
+      const record = byId.get(r.national_id);
+      const t = record && hasSubmitted(record) ? record : undefined;
       if (t) sent++;
       const style = t ? ("ok" as const) : ("bad" as const);
       rows.push([
@@ -67,7 +71,8 @@ export async function GET(req: NextRequest) {
         { v: r.company },
         { v: r.phone || "", style: r.phone && !isValidSaPhone(r.phone) ? ("bad" as const) : undefined },
         { v: t ? "أرسل" : "لم يرسل", style },
-        { v: t?.certificates?.length ?? 0 },
+        { v: onlyCerts(record?.certificates).length },
+        { v: onlyStatements(record?.certificates).length },
         {
           v: t
             ? new Date(t.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Riyadh" })
@@ -79,7 +84,7 @@ export async function GET(req: NextRequest) {
 
     const buf = await buildXlsx(
       `أرسل ${sent} من ${roster.length}`,
-      [6, 38, 16, 16, 22, 14, 12, 14, 16, 16],
+      [6, 38, 16, 16, 22, 14, 12, 14, 14, 16, 16],
       rows
     );
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
 import { loadRoster } from "@/lib/roster";
+import { onlyCerts } from "@/lib/statements";
 
 interface Entry {
   national_id: string;
@@ -105,10 +106,10 @@ export async function POST(req: NextRequest) {
       if (found) {
         const { data: have } = await supabase
           .from("certificates")
-          .select("course_name")
+          .select("course_name, file_path")
           .eq("trainee_id", traineeId);
         const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
-        const haveSet = new Set((have || []).map((h) => norm(String(h.course_name || ""))));
+        const haveSet = new Set(onlyCerts(have).map((h) => norm(String(h.course_name || ""))));
         const dupes = mine.filter((c) => haveSet.has(norm(c.course_name)));
         if (dupes.length > 0) {
           await supabase.storage.from(BUCKET_NAME).remove(dupes.map((d) => d.file_path));

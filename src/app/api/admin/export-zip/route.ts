@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
 import { getFileExtension, sanitizeSegment } from "@/lib/utils";
+import { isStatement } from "@/lib/statements";
 
 interface CertRow {
   course_name: string;
@@ -64,7 +65,9 @@ export async function GET() {
 
           if (certBlob) {
             const ext = getFileExtension(cert.file_name);
-            const safeCourse = sanitizeSegment(cert.course_name) || `شهادة-${i + 1}`;
+            const safeCourse =
+              (isStatement(cert) ? "إفادة - " : "") +
+              (sanitizeSegment(cert.course_name) || `شهادة-${i + 1}`);
             const certBuffer = Buffer.from(await certBlob.arrayBuffer());
             folder.file(`${t.national_id} - ${safeCourse} - ${i + 1}.${ext}`, certBuffer);
           }

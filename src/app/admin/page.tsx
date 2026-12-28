@@ -35,6 +35,9 @@ import {
   companyFileTag,
 } from "@/lib/company";
 import { isValidSaPhone, normalizeSaPhone, whatsappLink } from "@/lib/phone";
+import { buildWhatsappMessage, TemplateKey, WHATSAPP_TEMPLATES } from "@/lib/whatsapp-templates";
+import { hasSubmitted, isStatement, onlyCerts, onlyStatements } from "@/lib/statements";
+import { COMPANY_PAGES } from "@/lib/company-pages";
 
 interface Certificate {
   id: string;
@@ -314,10 +317,13 @@ export default function AdminDashboardPage() {
             zipName: `${dir}/الهوية الوطنية.${ext}`,
           });
         }
-        (t.certificates || []).forEach((c, i) => {
-          const ext = c.file_path.split(".").pop() || "bin";
-          jobs.push({ path: c.file_path, zipName: `${dir}/شهادة ${i + 1}.${ext}` });
-        });
+        const addFiles = (files: Certificate[], label: string) =>
+          files.forEach((c, i) => {
+            const ext = c.file_path.split(".").pop() || "bin";
+            jobs.push({ path: c.file_path, zipName: `${dir}/${label} ${i + 1}.${ext}` });
+          });
+        addFiles(onlyCerts(t.certificates), "شهادة");
+        addFiles(onlyStatements(t.certificates), "إفادة");
       }
 
       setDl((d) => ({ ...d, total: jobs.length }));
@@ -408,26 +414,29 @@ export default function AdminDashboardPage() {
     return () => clearInterval(id);
   }, [downloadingZip]);
 
+  // من أرسل فعلاً (سجل الإفادة وحدها لا يُحسب إرسالاً)
+  const submitted = useMemo(() => trainees.filter(hasSubmitted), [trainees]);
+
   // المتدربون وقائمة المطلوبين للشركة المختارة
   const companyTrainees = useMemo(
     () =>
       company === "all"
-        ? trainees
-        : trainees.filter((t) => canonicalCompany(t.company_name) === company),
-    [trainees, company]
+        ? submitted
+        : submitted.filter((t) => canonicalCompany(t.company_name) === company),
+    [submitted, company]
   );
   const companyRoster = useMemo(
     () => (company === "all" ? roster : roster.filter((r) => r.company === company)),
     [roster, company]
   );
   const companyCounts = useMemo(() => {
-    const c: Record<string, number> = { all: trainees.length };
-    for (const t of trainees) {
+    const c: Record<string, number> = { all: submitted.length };
+    for (const t of submitted) {
       const k = canonicalCompany(t.company_name);
       c[k] = (c[k] || 0) + 1;
     }
     return c;
-  }, [trainees]);
+  }, [submitted]);
   const companyQuery = company === "all" ? "" : `?company=${encodeURIComponent(company)}`;
   const companyTitle = company === "all" ? "كل الشركات" : company;
   // التبويبات: الشركات المسجلة + أي شركة لها متدربون وليست في القائمة
@@ -489,17 +498,15 @@ export default function AdminDashboardPage() {
     );
   };
 
-  const sendWhatsapp = (r: RosterItem) => {
-    const msg =
-      `السلام عليكم ${r.name_ar}،\n` +
-      `معك معهد الذهب الأسود العالي للتدريب. لم يصلنا منك رفع شهادات منصة منار (${r.company}).\n` +
-      `نرجو رفعها مع صورة الهوية عبر الرابط:\n${window.location.origin}\n` +
-      `وشكراً لك.`;
+  const [template, setTemplate] = useState<TemplateKey>("reminder");
+
+  const sendWhatsapp = (r: { name_ar: string; company: string; phone: string | null }) => {
+    const msg = buildWhatsappMessage(template, r.name_ar, r.company, window.location.origin);
     const link = whatsappLink(r.phone, msg);
     if (!link) {
       alert(
         r.phone
-          ? `الرقم ${r.phone} غير صالح. حدّث الرقم أولاً من زر «تحديث الرقم».`
+          ? `الرقم ${r.phone} غير صالح. حدّث الرقم أولاً.`
           : "لا يوجد رقم جوال لهذا المتدرب. أضف الرقم أولاً من زر «تحديث الرقم»."
       );
       return;
@@ -544,7 +551,7 @@ export default function AdminDashboardPage() {
 
   const missing = useMemo(() => {
     if (!rosterEnabled) return [];
-    const sent = new Set(trainees.map((t) => t.national_id));
+    const sent = new Set(submitted.map((t) => t.national_id));
     const q = search.trim().toLowerCase();
     return companyRoster.filter(
       (r) =>
@@ -554,12 +561,12 @@ export default function AdminDashboardPage() {
           r.name_ar.toLowerCase().includes(q) ||
           (r.group_name || "").toLowerCase().includes(q))
     );
-  }, [companyRoster, trainees, rosterEnabled, search]);
+  }, [companyRoster, submitted, rosterEnabled, search]);
 
   const missingAll = useMemo(() => {
-    const sent = new Set(trainees.map((t) => t.national_id));
+    const sent = new Set(submitted.map((t) => t.national_id));
     return companyRoster.filter((r) => !sent.has(r.national_id));
-  }, [companyRoster, trainees]);
+  }, [companyRoster, submitted]);
 
   const copyMissing = async () => {
     const text = missingAll
@@ -576,7 +583,7 @@ export default function AdminDashboardPage() {
 
   const stats = useMemo(() => {
     const totalCerts = companyTrainees.reduce(
-      (sum, t) => sum + (t.certificates?.length || 0),
+      (sum, t) => sum + onlyCerts(t.certificates).length,
       0
     );
     const approved = companyTrainees.filter((t) => t.status === "approved").length;
@@ -690,7 +697,22 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/admin/dashboard"
+              className="text-xs px-3 py-1.5 rounded-lg border border-gold-500 text-gold-300 hover:bg-obsidian-800 transition"
+            >
+              أرقام الإدارة
+            </Link>
+            {Object.entries(COMPANY_PAGES).map(([slug, name]) => (
+              <Link
+                key={slug}
+                href={`/admin/company/${slug}`}
+                className="text-xs px-3 py-1.5 rounded-lg border border-gold-500 text-gold-300 hover:bg-obsidian-800 transition"
+              >
+                {name}: الشهادات والإفادات
+              </Link>
+            ))}
             <Link
               href="/"
               className="text-xs px-3 py-1.5 rounded-lg border border-gray-700 text-gray-200 hover:bg-obsidian-800 transition"
@@ -1013,6 +1035,25 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
+        {/* قالب رسالة واتساب المستخدم في أزرار الإرسال */}
+        <label className="bg-white rounded-2xl border border-gray-200 p-4 flex flex-col sm:flex-row gap-2 sm:items-center text-sm">
+          <span className="font-bold text-obsidian-900 flex items-center gap-2">
+            <MessageCircle className="w-4 h-4 text-emerald-600" />
+            قالب رسالة واتساب
+          </span>
+          <select
+            value={template}
+            onChange={(e) => setTemplate(e.target.value as TemplateKey)}
+            className="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gold-400"
+          >
+            {WHATSAPP_TEMPLATES.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         {/* من لم يرسل */}
         {rosterEnabled && companyRoster.length > 0 && view === "missing" && (
           <div className="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
@@ -1169,8 +1210,13 @@ export default function AdminDashboardPage() {
                       <td className="py-3 px-4 text-gray-700">{t.company_name}</td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gold-50 text-gold-700 border border-gold-200">
-                          {t.certificates?.length || 0} شهادة
+                          {onlyCerts(t.certificates).length} شهادة
                         </span>
+                        {onlyStatements(t.certificates).length > 0 && (
+                          <span className="inline-flex items-center px-2.5 py-0.5 mr-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-600">
+                            {onlyStatements(t.certificates).length} إفادة
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <select
@@ -1196,6 +1242,22 @@ export default function AdminDashboardPage() {
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() =>
+                              sendWhatsapp({
+                                name_ar: t.trainee_name_ar,
+                                company: canonicalCompany(t.company_name),
+                                phone: isValidSaPhone(t.phone)
+                                  ? t.phone
+                                  : roster.find((r) => r.national_id === t.national_id)?.phone || t.phone,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#25D366] text-white text-xs font-semibold hover:brightness-95"
+                            title="إرسال رسالة واتساب"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>واتساب</span>
+                          </button>
                           <button
                             onClick={() => setSelectedTrainee(t)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-obsidian-900 text-gold-300 text-xs font-semibold hover:bg-obsidian-800"
@@ -1250,7 +1312,7 @@ export default function AdminDashboardPage() {
                 </h4>
                 {!selectedTrainee.national_id_file_path ? (
                   <div className="p-3 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500">
-                    لم يُرفق ملف هوية (سجل مستورد من الشركة)
+                    لم يُرفق ملف هوية
                   </div>
                 ) : (
                 <div className="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50">
@@ -1282,7 +1344,9 @@ export default function AdminDashboardPage() {
               {/* Certificates List */}
               <div>
                 <h4 className="text-xs font-bold text-gray-500 mb-2">
-                  الشهادات المرفقة ({selectedTrainee.certificates?.length || 0})
+                  الشهادات المرفقة ({onlyCerts(selectedTrainee.certificates).length})
+                  {onlyStatements(selectedTrainee.certificates).length > 0 &&
+                    ` — الإفادات (${onlyStatements(selectedTrainee.certificates).length})`}
                 </h4>
                 <div className="space-y-2.5">
                   {selectedTrainee.certificates?.map((cert, i) => (
@@ -1292,7 +1356,8 @@ export default function AdminDashboardPage() {
                     >
                       <div>
                         <p className="text-sm font-bold text-obsidian-900">
-                          {i + 1}. {cert.course_name}
+                          {i + 1}. {isStatement(cert) ? "إفادة: " : ""}
+                          {cert.course_name}
                         </p>
                         <p className="text-xs text-gray-500">
                           {cert.certificate_number

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { BUCKET_NAME, getSupabaseAdmin } from "@/lib/supabase";
 import { loadRoster } from "@/lib/roster";
+import { fetchAllTrainees } from "@/lib/trainees-server";
 
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
@@ -10,15 +11,7 @@ export async function GET() {
 
   try {
     const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from("trainees")
-      .select(
-        `
-        *,
-        certificates (*)
-      `
-      )
-      .order("created_at", { ascending: false });
+    const { data, error } = await fetchAllTrainees(supabase);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

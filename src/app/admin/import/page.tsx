@@ -7,6 +7,7 @@ import { BUCKET_NAME } from "@/lib/bucket";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { compressFile } from "@/lib/compress";
 import { courseFromPath, idFromFileName, idFromText } from "@/lib/cert-parse";
+import { onlyCerts } from "@/lib/statements";
 
 interface RosterItem {
   national_id: string;
@@ -17,7 +18,7 @@ interface TraineeLite {
   national_id: string;
   trainee_name_ar: string;
   company_name: string;
-  certificates: { file_name: string; course_name?: string }[];
+  certificates: { file_name: string; file_path: string; course_name?: string }[];
 }
 
 type RowStatus = "ok" | "dup" | "nomatch" | "noid" | "conflict";
@@ -165,7 +166,7 @@ export default function BulkImportPage() {
             who = r?.name_ar || t?.trainee_name_ar || "";
             company = r?.company || t?.company_name || "";
             const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
-            const dupExisting = t?.certificates?.some(
+            const dupExisting = onlyCerts(t?.certificates).some(
               (c) =>
                 c.file_name === it.name ||
                 (c.course_name && norm(c.course_name) === norm(course))

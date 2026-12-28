@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { canonicalCompany, companyFileTag } from "@/lib/company";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { fetchAllTrainees } from "@/lib/trainees-server";
+import { hasSubmitted, onlyCerts, onlyStatements } from "@/lib/statements";
 import { csvEscape, getFileExtension, sanitizeSegment } from "@/lib/utils";
 
 interface CertRow {
@@ -24,6 +26,7 @@ interface TraineeRow {
   national_id_file_path: string | null;
   national_id_file_name: string | null;
   status: string;
+  source?: string | null;
   created_at: string;
   certificates: CertRow[];
 }
@@ -35,10 +38,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from("trainees")
-      .select("*, certificates(*)")
-      .order("created_at", { ascending: true });
+    const { data, error } = await fetchAllTrainees(supabase, true);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
@@ -46,7 +46,9 @@ export async function GET(req: NextRequest) {
 
     const company = req.nextUrl.searchParams.get("company") || "all";
     const trainees = ((data || []) as TraineeRow[]).filter(
-      (t) => company === "all" || canonicalCompany(t.company_name) === company
+      (t) =>
+        // سجلات الإفادة فقط ليست إرسالاً، فلا تدخل سجل المتدربين
+        hasSubmitted(t) && (company === "all" || canonicalCompany(t.company_name) === company)
     );
     const tag = companyFileTag(company);
 
@@ -54,7 +56,7 @@ export async function GET(req: NextRequest) {
       `${tag} – Trainee Register,,,,,,,,,,,,,,`,
       '"Training records registered through Black Gold Training Institute (BGTI). Source: Manar & Tawakkalna/Absher Trainee Submissions.",,,,,,,,,,,,,,',
       ",,,,,,,,,,,,,,",
-      "#,Company Name,id,Trainee Name (English),Trainee Name (Arabic),Course / Program Name,Training Category,Phone,Submission Date,National ID File,Current Training Status,الشهادة,ملف الشهادة,رقم الشهادة,الحالة",
+      "#,Company Name,id,Trainee Name (English),Trainee Name (Arabic),Course / Program Name,Training Category,Phone,Submission Date,National ID File,Current Training Status,الشهادة,ملف الشهادة,رقم الشهادة,الحالة,عدد الإفادات",
     ];
 
     let rowNumber = 1;
@@ -70,7 +72,9 @@ export async function GET(req: NextRequest) {
             ? "يحتاج مراجعة"
             : "قيد المراجعة";
 
-      if (!t.certificates || t.certificates.length === 0) {
+      const certificates = onlyCerts(t.certificates);
+      const statementCount = onlyStatements(t.certificates).length;
+      if (certificates.length === 0) {
         lines.push(
           [
             rowNumber++,
@@ -88,12 +92,13 @@ export async function GET(req: NextRequest) {
             "",
             "",
             statusAr,
+            statementCount,
           ]
             .map(csvEscape)
             .join(",")
         );
       } else {
-        t.certificates.forEach((c, idx) => {
+        certificates.forEach((c, idx) => {
           const ext = getFileExtension(c.file_name);
           const safeCourse = sanitizeSegment(c.course_name) || `شهادة-${idx + 1}`;
           const certZipPath = `${t.national_id}\\${t.national_id} - ${safeCourse} - ${idx + 1}.${ext}`;
@@ -115,6 +120,7 @@ export async function GET(req: NextRequest) {
               certZipPath,
               c.certificate_number || "من المرفق",
               statusAr,
+              statementCount,
             ]
               .map(csvEscape)
               .join(",")

@@ -267,6 +267,24 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const deleteCertificate = async (cert: Certificate) => {
+    if (!confirm(`حذف الملف «${cert.course_name}» نهائياً؟ لا يمكن استرجاعه.`)) return;
+    const res = await fetch(`/api/admin/certificates?id=${encodeURIComponent(cert.id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "تعذر حذف الملف.");
+      return;
+    }
+    const without = (t: Trainee) => ({
+      ...t,
+      certificates: t.certificates.filter((c) => c.id !== cert.id),
+    });
+    setTrainees((prev) => prev.map(without));
+    setSelectedTrainee((t) => (t ? without(t) : t));
+  };
+
   const openDownloadOptions = () => {
     setDlCompany(company);
     setDlStatus(statusFilter);
@@ -1383,6 +1401,13 @@ export default function AdminDashboardPage() {
                           <Download className="w-3.5 h-3.5" />
                           <span>تحميل</span>
                         </a>
+                        <button
+                          onClick={() => deleteCertificate(cert)}
+                          className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
+                          title="حذف الملف"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   ))}

@@ -215,6 +215,10 @@ export default function Numbers() {
                       <p className="text-xs text-gray-500">
                         أرسل {n?.sent ?? 0} من {n?.roster ?? 0}
                       </p>
+                      <p className="text-xs font-semibold text-emerald-700">
+                        من أصحاب الجوال الصالح: {n?.sentWithPhone ?? 0} من {n?.phones ?? 0} (
+                        {n?.phones ? Math.round((n.sentWithPhone / n.phones) * 100) : 0}%)
+                      </p>
                     </button>
                     <Link
                       href={`/admin/company/${slug}`}

@@ -27,6 +27,7 @@ export interface CompanyNumbers {
   statements: number;
   ids: number;
   phones: number;
+  sentWithPhone: number; // أرسل وله جوال صالح
 }
 
 function numbersFor(
@@ -46,6 +47,7 @@ function numbersFor(
     statements: 0,
     ids: 0,
     phones: 0,
+    sentWithPhone: 0,
   };
   for (const id of [...rosterIds, ...outsideIds]) {
     const t = byId.get(id);
@@ -58,7 +60,10 @@ function numbersFor(
     n.certs += onlyCerts(t?.certificates).length;
     n.statements += onlyStatements(t?.certificates).length;
     if (t?.national_id_file_path) n.ids++;
-    if ([...(phonesOf.get(id) || []), t?.phone].some((p) => isValidSaPhone(p))) n.phones++;
+    if ([...(phonesOf.get(id) || []), t?.phone].some((p) => isValidSaPhone(p))) {
+      n.phones++;
+      if (sent) n.sentWithPhone++;
+    }
   }
   return n;
 }

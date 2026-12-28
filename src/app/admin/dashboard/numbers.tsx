@@ -1,46 +1,154 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, FileSpreadsheet, Loader2, RefreshCw, Search } from "lucide-react";
 import AdminHeader from "../admin-header";
-import { useAdminData } from "../use-admin-data";
-import { CompanyNumbers, companyNumbers } from "@/lib/company-stats";
+import { AdminFile, useAdminData } from "../use-admin-data";
+import { CertificateBars, CompanyColumns, Donut } from "./charts";
+import { companyNumbers, CompanyNumbers } from "@/lib/company-stats";
 import { COMPANY_PAGES } from "@/lib/company-pages";
+import { canonicalCompany } from "@/lib/company";
+import { onlyCerts } from "@/lib/statements";
+import { normalizeDigits } from "@/lib/utils";
 
-const COLUMNS: { key: Exclude<keyof CompanyNumbers, "company">; label: string; color?: string }[] = [
-  { key: "roster", label: "عدد القائمة" },
-  { key: "sent", label: "أرسل", color: "text-emerald-700" },
-  { key: "notSent", label: "لم يرسل", color: "text-red-600" },
-  { key: "outside", label: "أرسل من خارج القائمة" },
-  { key: "certs", label: "الشهادات" },
-  { key: "statements", label: "الإفادات" },
-  { key: "ids", label: "الهويات المرفوعة" },
-  { key: "phones", label: "جوالات صالحة" },
-];
+// اللوحة تعرض هذه الشركات فقط
+const PAGES = Object.entries(COMPANY_PAGES);
+const NAMES = PAGES.map(([, name]) => name);
 
-const slugOf = (company: string) =>
-  Object.keys(COMPANY_PAGES).find((s) => COMPANY_PAGES[s] === company);
+/** اسم الشهادة بدون أرقام الهوية وترقيم النسخ، حتى تتجمع ملفات الدورة الواحدة. */
+function certName(c: AdminFile): string {
+  const name = normalizeDigits(c.course_name || "")
+    .replace(/\d{10}/g, " ")
+    .replace(/\(\s*\d+\s*\)/g, " ")
+    .replace(/[_\-–—]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /[A-Za-z\u0621-\u064A]{3}/.test(name) ? name : "بدون اسم دورة";
+}
+
+interface Person {
+  national_id: string;
+  name: string;
+  company: string;
+  group: string;
+  certs: (AdminFile & { title: string })[];
+}
+
+const card = "bg-white rounded-2xl border border-gray-200 shadow-sm";
+const select =
+  "px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gold-400";
+const percent = (n: CompanyNumbers) => (n.roster ? Math.round((n.sent / n.roster) * 100) : 0);
+const fileUrl = (path: string, download?: boolean) =>
+  `/api/admin/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
 export default function Numbers() {
   const { trainees, roster, loading, loaded, error, load } = useAdminData();
-  const { companies, total } = useMemo(() => companyNumbers(trainees, roster), [trainees, roster]);
+  const [company, setCompany] = useState("all");
+  const [cert, setCert] = useState("all");
+  const [status, setStatus] = useState<"all" | "has" | "missing">("all");
+  const [search, setSearch] = useState("");
+
+  const data = useMemo(() => {
+    const myRoster = roster.filter((r) => NAMES.includes(r.company));
+    const companyOf = new Map(myRoster.map((r) => [r.national_id, r.company]));
+    const myTrainees = trainees.filter(
+      (t) => companyOf.has(t.national_id) || NAMES.includes(canonicalCompany(t.company_name))
+    );
+    const byId = new Map(myTrainees.map((t) => [t.national_id, t]));
+    const make = (id: string, name: string, comp: string, group: string): Person => ({
+      national_id: id,
+      name,
+      company: comp,
+      group,
+      certs: onlyCerts(byId.get(id)?.certificates).map((c) => ({ ...c, title: certName(c) })),
+    });
+    const people = [
+      ...[...new Map(myRoster.map((r) => [r.national_id, r])).values()].map((r) =>
+        make(r.national_id, r.name_ar, r.company, r.group_name || "")
+      ),
+      ...myTrainees
+        .filter((t) => !companyOf.has(t.national_id))
+        .map((t) => make(t.national_id, t.trainee_name_ar, canonicalCompany(t.company_name), "")),
+    ];
+    return { people, ...companyNumbers(myTrainees, myRoster) };
+  }, [trainees, roster]);
+
+  const inCompany = useMemo(
+    () => data.people.filter((p) => company === "all" || p.company === company),
+    [data.people, company]
+  );
+
+  // كل شهادة وعدد من لديه منها في كل شركة
+  const certRows = useMemo(() => {
+    const map = new Map<string, Record<string, number>>();
+    for (const p of data.people) {
+      for (const title of new Set(p.certs.map((c) => c.title))) {
+        const row = map.get(title) || {};
+        row[p.company] = (row[p.company] || 0) + 1;
+        map.set(title, row);
+      }
+    }
+    return [...map.entries()]
+      .map(([title, by]) => ({ title, by, total: Object.values(by).reduce((a, b) => a + b, 0) }))
+      .sort((a, b) => b.total - a.total);
+  }, [data.people]);
+
+  const shown = useMemo(() => {
+    const q = normalizeDigits(search).trim().toLowerCase();
+    return inCompany.filter((p) => {
+      const has = cert === "all" ? p.certs.length > 0 : p.certs.some((c) => c.title === cert);
+      if (status === "has" && !has) return false;
+      if (status === "missing" && has) return false;
+      return !q || p.national_id.includes(q) || p.name.toLowerCase().includes(q);
+    });
+  }, [inCompany, cert, status, search]);
+
+  const summary = company === "all" ? data.total : data.companies.find((c) => c.company === company);
+  const withCert =
+    cert === "all"
+      ? inCompany.filter((p) => p.certs.length).length
+      : inCompany.filter((p) => p.certs.some((c) => c.title === cert)).length;
+
+  const exportCsv = () => {
+    const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
+    const rows = [
+      ["الشركة", "الاسم", "رقم الهوية", "المجموعة", "عدد الشهادات", "الشهادات"],
+      ...shown.map((p) => [
+        p.company,
+        p.name,
+        p.national_id,
+        p.group,
+        String(p.certs.length),
+        p.certs.map((c) => c.title).join("، "),
+      ]),
+    ];
+    const blob = new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `certificates-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const kpis = summary
+    ? [
+        { label: "المتدربون", value: summary.roster },
+        { label: "أرسل", value: summary.sent, color: "text-emerald-700" },
+        { label: "لم يرسل", value: summary.notSent, color: "text-red-600" },
+        { label: "الشهادات", value: summary.certs },
+        { label: "الإفادات", value: summary.statements },
+      ]
+    : [];
 
   return (
     <div className="min-h-screen bg-[#F7F8FA]">
-      <AdminHeader title="أرقام الإدارة — متابعة الشركات" current="/admin/dashboard" />
+      <AdminHeader title="متابعة دايا واليكو وشينبو" current="/admin/dashboard" />
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
-        <div className="flex justify-end">
-          <button
-            onClick={load}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            تحديث
-          </button>
-        </div>
-
         {error ? (
           <div className="p-8 text-center text-red-600 text-sm">{error}</div>
         ) : !loaded ? (
@@ -49,56 +157,188 @@ export default function Numbers() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {COLUMNS.map((c) => (
-                <div key={c.key} className="bg-white rounded-2xl border border-gray-200 p-4">
-                  <p className="text-xs text-gray-500">{c.label}</p>
-                  <p className={`text-2xl font-extrabold ${c.color || "text-obsidian-900"}`}>
-                    {total[c.key]}
-                  </p>
+            {/* بطاقة لكل شركة، والضغط عليها يفلتر اللوحة */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {PAGES.map(([slug, name]) => {
+                const n = data.companies.find((c) => c.company === name);
+                const active = company === name;
+                return (
+                  <div key={slug} className={`${card} p-4 ${active ? "ring-2 ring-gold-500" : ""}`}>
+                    <button
+                      onClick={() => setCompany(active ? "all" : name)}
+                      aria-pressed={active}
+                      className="w-full text-right space-y-2"
+                    >
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-base font-bold text-obsidian-900">{name}</span>
+                        <span className="text-2xl font-extrabold text-gold-700">
+                          {n ? percent(n) : 0}%
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500"
+                          style={{ width: `${n ? percent(n) : 0}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        أرسل {n?.sent ?? 0} من {n?.roster ?? 0}
+                      </p>
+                    </button>
+                    <Link
+                      href={`/admin/company/${slug}`}
+                      className="inline-block mt-2 text-xs font-semibold text-gold-700 underline"
+                    >
+                      صفحة الشهادات والإفادات
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <Donut sent={summary?.sent ?? 0} total={summary?.roster ?? 0} />
+              <CompanyColumns
+                data={NAMES.map((name) => {
+                  const n = data.companies.find((c) => c.company === name);
+                  return { name, roster: n?.roster ?? 0, sent: n?.sent ?? 0 };
+                })}
+              />
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              {kpis.map((k) => (
+                <div key={k.label} className={`${card} p-4`}>
+                  <p className="text-xs text-gray-500">{k.label}</p>
+                  <p className={`text-2xl font-extrabold ${k.color || "text-obsidian-900"}`}>{k.value}</p>
                 </div>
               ))}
             </div>
 
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
-              <table className="w-full text-sm text-right">
-                <thead className="bg-gray-50 border-b border-gray-200 text-xs text-gray-600">
-                  <tr>
-                    <th className="py-3 px-4 font-bold">الشركة</th>
-                    {COLUMNS.map((c) => (
-                      <th key={c.key} className="py-3 px-4 font-bold">
-                        {c.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {[...companies, total].map((row) => {
-                    const slug = slugOf(row.company);
-                    return (
-                      <tr
-                        key={row.company}
-                        className={row === total ? "bg-gold-50 font-extrabold" : "hover:bg-gray-50/70"}
-                      >
-                        <th scope="row" className="py-3 px-4 font-semibold text-obsidian-900">
-                          {slug ? (
-                            <Link href={`/admin/company/${slug}`} className="underline text-gold-700">
-                              {row.company}
-                            </Link>
-                          ) : (
-                            row.company
-                          )}
-                        </th>
-                        {COLUMNS.map((c) => (
-                          <td key={c.key} className={`py-3 px-4 ${c.color || "text-obsidian-900"}`}>
-                            {row[c.key]}
+            <div className={`${card} p-4 flex flex-col lg:flex-row gap-3 lg:items-center`}>
+              <select
+                aria-label="الشركة"
+                className={select}
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              >
+                <option value="all">الشركات الثلاث</option>
+                {NAMES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="الشهادة"
+                className={`${select} lg:max-w-xs`}
+                value={cert}
+                onChange={(e) => setCert(e.target.value)}
+              >
+                <option value="all">كل الشهادات</option>
+                {certRows.map((r) => (
+                  <option key={r.title} value={r.title}>
+                    {r.title} ({r.total})
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="الحالة"
+                className={select}
+                value={status}
+                onChange={(e) => setStatus(e.target.value as typeof status)}
+              >
+                <option value="all">الجميع</option>
+                <option value="has">لديه الشهادة</option>
+                <option value="missing">ليست لديه</option>
+              </select>
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-gray-400 absolute right-3.5 top-3" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="ابحث بالاسم أو رقم الهوية..."
+                  className="w-full pr-10 pl-3 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-gold-400"
+                />
+              </div>
+              <button
+                onClick={exportCsv}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                تنزيل Excel
+              </button>
+              <button
+                onClick={load}
+                title="تحديث"
+                className="p-2 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+
+            <CertificateBars
+              rows={certRows}
+              companies={NAMES}
+              selected={cert}
+              onSelect={(title) => setCert(cert === title ? "all" : title)}
+            />
+            <div className={`${card} overflow-hidden`}>
+              <p className="px-4 py-3 border-b border-gray-100 text-sm text-gray-600">
+                النتائج: <strong>{shown.length}</strong> — لديهم الشهادة المختارة:{" "}
+                <strong className="text-emerald-700">{withCert}</strong> من {inCompany.length}
+              </p>
+              <div className="overflow-auto max-h-[70vh]">
+                <table className="w-full text-sm text-right">
+                  <thead className="bg-gray-50 text-xs text-gray-600 sticky top-0">
+                    <tr>
+                      <th className="py-3 px-4">#</th>
+                      <th className="py-3 px-4">الاسم</th>
+                      <th className="py-3 px-4">رقم الهوية</th>
+                      <th className="py-3 px-4">الشركة</th>
+                      <th className="py-3 px-4">الشهادات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {shown.map((p, i) => {
+                      const files = p.certs.filter((c) => cert === "all" || c.title === cert);
+                      return (
+                        <tr key={p.national_id} className="hover:bg-gray-50/70 align-top">
+                          <td className="py-2.5 px-4 text-gray-500">{i + 1}</td>
+                          <td className="py-2.5 px-4 font-semibold text-obsidian-900">{p.name}</td>
+                          <td className="py-2.5 px-4 font-mono" dir="ltr">
+                            {p.national_id}
                           </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <td className="py-2.5 px-4 text-gray-600">{p.company}</td>
+                          <td className="py-2.5 px-4 space-y-1">
+                            {files.length === 0 && <span className="text-xs text-red-600">لا يوجد</span>}
+                            {files.map((f) => (
+                              <div key={f.id} className="flex items-center gap-2">
+                                <span className="text-xs">{f.title}</span>
+                                <a
+                                  href={fileUrl(f.file_path)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="معاينة"
+                                  className="text-gray-600 hover:text-obsidian-900"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                                <a
+                                  href={fileUrl(f.file_path, true)}
+                                  title="تحميل"
+                                  className="text-gray-600 hover:text-obsidian-900"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </a>
+                              </div>
+                            ))}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}

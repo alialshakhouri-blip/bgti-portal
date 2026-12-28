@@ -9,12 +9,19 @@ import { CertificateBars, CompanyColumns, Donut } from "./charts";
 import { companyNumbers, CompanyNumbers } from "@/lib/company-stats";
 import { COMPANY_PAGES } from "@/lib/company-pages";
 import { canonicalCompany } from "@/lib/company";
-import { onlyCerts } from "@/lib/statements";
+import { hasSubmitted, onlyCerts } from "@/lib/statements";
 import { normalizeDigits } from "@/lib/utils";
 
 // اللوحة تعرض هذه الشركات فقط
-const PAGES = Object.entries(COMPANY_PAGES);
+const PAGES = Object.entries(COMPANY_PAGES).filter(([slug]) => slug !== "shinbo");
 const NAMES = PAGES.map(([, name]) => name);
+
+const REVIEW = {
+  pending: { label: "تحت المراجعة", style: "bg-amber-50 text-amber-700 border-amber-200" },
+  approved: { label: "معتمد", style: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  needs_review: { label: "يحتاج مراجعة", style: "bg-red-50 text-red-700 border-red-200" },
+} as const;
+type Review = keyof typeof REVIEW;
 
 /** اسم الشهادة بدون أرقام الهوية وترقيم النسخ، حتى تتجمع ملفات الدورة الواحدة. */
 function certName(c: AdminFile): string {
@@ -32,6 +39,8 @@ interface Person {
   name: string;
   company: string;
   group: string;
+  id?: string; // سجل المتدرب في قاعدة البيانات، إن وُجد
+  review?: Review; // حالة المراجعة لمن أرسل
   certs: (AdminFile & { title: string })[];
 }
 
@@ -48,6 +57,8 @@ export default function Numbers() {
   const [cert, setCert] = useState("all");
   const [status, setStatus] = useState<"all" | "has" | "missing">("all");
   const [search, setSearch] = useState("");
+  const [review, setReview] = useState<"all" | Review>("all");
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const data = useMemo(() => {
     const myRoster = roster.filter((r) => NAMES.includes(r.company));
@@ -61,6 +72,11 @@ export default function Numbers() {
       name,
       company: comp,
       group,
+      id: byId.get(id)?.id,
+      review: (() => {
+        const t = byId.get(id);
+        return t && hasSubmitted(t) ? t.status || "pending" : undefined;
+      })(),
       certs: onlyCerts(byId.get(id)?.certificates).map((c) => ({ ...c, title: certName(c) })),
     });
     const people = [
@@ -100,9 +116,24 @@ export default function Numbers() {
       const has = cert === "all" ? p.certs.length > 0 : p.certs.some((c) => c.title === cert);
       if (status === "has" && !has) return false;
       if (status === "missing" && has) return false;
+      if (review !== "all" && p.review !== review) return false;
       return !q || p.national_id.includes(q) || p.name.toLowerCase().includes(q);
     });
-  }, [inCompany, cert, status, search]);
+  }, [inCompany, cert, status, search, review]);
+
+  const setTraineeReview = async (id: string, next: Review) => {
+    setSaveError(null);
+    const res = await fetch("/api/admin/trainees", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: next }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setSaveError("تعذر حفظ الحالة. حاول مرة أخرى.");
+      return;
+    }
+    await load();
+  };
 
   const summary = company === "all" ? data.total : data.companies.find((c) => c.company === company);
   const withCert =
@@ -146,7 +177,7 @@ export default function Numbers() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FA]">
-      <AdminHeader title="متابعة دايا واليكو وشينبو" current="/admin/dashboard" />
+      <AdminHeader title="متابعة دايا واليكو" current="/admin/dashboard" />
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
         {error ? (
@@ -158,7 +189,7 @@ export default function Numbers() {
         ) : (
           <>
             {/* بطاقة لكل شركة، والضغط عليها يفلتر اللوحة */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {PAGES.map(([slug, name]) => {
                 const n = data.companies.find((c) => c.company === name);
                 const active = company === name;
@@ -214,14 +245,34 @@ export default function Numbers() {
               ))}
             </div>
 
-            <div className={`${card} p-4 flex flex-col lg:flex-row gap-3 lg:items-center`}>
+            {/* حالة المراجعة لمن أرسل، والضغط يفلتر القائمة */}
+            <div className="grid grid-cols-3 gap-3">
+              {(Object.keys(REVIEW) as Review[]).map((key) => (
+                <button
+                  key={key}
+                  onClick={() => setReview(review === key ? "all" : key)}
+                  aria-pressed={review === key}
+                  className={`rounded-2xl border p-4 text-right ${REVIEW[key].style} ${
+                    review === key ? "ring-2 ring-gold-500" : ""
+                  }`}
+                >
+                  <p className="text-xs font-semibold">{REVIEW[key].label}</p>
+                  <p className="text-2xl font-extrabold">
+                    {inCompany.filter((p) => p.review === key).length}
+                  </p>
+                </button>
+              ))}
+            </div>
+            {saveError && <p role="alert" className="text-sm text-red-600">{saveError}</p>}
+
+            <div className={`${card} p-4 flex flex-col lg:flex-row lg:flex-wrap gap-3 lg:items-center`}>
               <select
                 aria-label="الشركة"
                 className={select}
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
               >
-                <option value="all">الشركات الثلاث</option>
+                <option value="all">دايا واليكو</option>
                 {NAMES.map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -296,6 +347,7 @@ export default function Numbers() {
                       <th className="py-3 px-4">رقم الهوية</th>
                       <th className="py-3 px-4">الشركة</th>
                       <th className="py-3 px-4">الشهادات</th>
+                      <th className="py-3 px-4">المراجعة</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -332,6 +384,24 @@ export default function Numbers() {
                                 </a>
                               </div>
                             ))}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            {p.id && p.review ? (
+                              <select
+                                aria-label={`حالة ${p.name}`}
+                                value={p.review}
+                                onChange={(e) => setTraineeReview(p.id!, e.target.value as Review)}
+                                className={`text-xs font-semibold px-2 py-1 rounded-lg border ${REVIEW[p.review].style}`}
+                              >
+                                {(Object.keys(REVIEW) as Review[]).map((key) => (
+                                  <option key={key} value={key}>
+                                    {REVIEW[key].label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="text-xs text-gray-400">لم يرسل</span>
+                            )}
                           </td>
                         </tr>
                       );

@@ -18,6 +18,7 @@ export interface AdminTrainee {
   phone: string | null;
   national_id_file_path: string | null;
   source?: string | null;
+  status?: "pending" | "approved" | "needs_review";
   certificates: AdminFile[];
 }
 

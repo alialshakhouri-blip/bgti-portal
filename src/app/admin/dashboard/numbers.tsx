@@ -9,7 +9,7 @@ import { CertificateBars, CompanyColumns, Donut } from "./charts";
 import { companyNumbers, CompanyNumbers } from "@/lib/company-stats";
 import { COMPANY_PAGES } from "@/lib/company-pages";
 import { canonicalCompany } from "@/lib/company";
-import { hasSubmitted, onlyCerts } from "@/lib/statements";
+import { hasSubmitted, isStatement, onlyCerts } from "@/lib/statements";
 import { normalizeDigits } from "@/lib/utils";
 
 // اللوحة تعرض هذه الشركات فقط
@@ -22,6 +22,24 @@ const REVIEW = {
   needs_review: { label: "يحتاج مراجعة", style: "bg-red-50 text-red-700 border-red-200" },
 } as const;
 type Review = keyof typeof REVIEW;
+
+// حالة شهادة دورة الموارد البشرية مقارنة بما في الإفادة
+const STATE = {
+  missing: { label: "ناقصة شهادة الموارد البشرية", style: "bg-red-50 text-red-700 border-red-200" },
+  check: { label: "ملف غير واضح - يراجع", style: "bg-amber-50 text-amber-700 border-amber-200" },
+  done: { label: "خلص وشهادته موجودة", style: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  running: { label: "ما خلص دورة للحين", style: "bg-sky-50 text-sky-700 border-sky-200" },
+  unchecked: { label: "إفادته لم تُفحص", style: "bg-gray-50 text-gray-700 border-gray-200" },
+  none: { label: "بدون إفادة", style: "bg-gray-50 text-gray-500 border-gray-200" },
+} as const;
+type State = keyof typeof STATE;
+
+export interface CourseStatus {
+  evaluated: string[]; // فُحصت إفاداتهم
+  finished: string[]; // خلصوا دورة الموارد البشرية
+  hr: string[]; // روجعت ملفاتهم ووُجدت الشهادة
+  noHr: string[]; // روجع ملفهم الوحيد وليس شهادة الموارد البشرية
+}
 
 /** اسم الشهادة بدون أرقام الهوية وترقيم النسخ، حتى تتجمع ملفات الدورة الواحدة. */
 function certName(c: AdminFile): string {
@@ -42,6 +60,8 @@ interface Person {
   id?: string; // سجل المتدرب في قاعدة البيانات، إن وُجد
   review?: Review; // حالة المراجعة لمن أرسل
   certs: (AdminFile & { title: string })[];
+  statements: AdminFile[];
+  state: State;
 }
 
 const card = "bg-white rounded-2xl border border-gray-200 shadow-sm";
@@ -51,11 +71,12 @@ const percent = (n: CompanyNumbers) => (n.roster ? Math.round((n.sent / n.roster
 const fileUrl = (path: string, download?: boolean) =>
   `/api/admin/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
-export default function Numbers() {
+export default function Numbers({ courseStatus }: { courseStatus: CourseStatus }) {
   const { trainees, roster, loading, loaded, error, load } = useAdminData();
   const [company, setCompany] = useState("all");
   const [cert, setCert] = useState("all");
   const [status, setStatus] = useState<"all" | "has" | "missing">("all");
+  const [state, setState] = useState<"all" | State>("all");
   const [search, setSearch] = useState("");
   const [review, setReview] = useState<"all" | Review>("all");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -67,7 +88,24 @@ export default function Numbers() {
       (t) => companyOf.has(t.national_id) || NAMES.includes(canonicalCompany(t.company_name))
     );
     const byId = new Map(myTrainees.map((t) => [t.national_id, t]));
+    const evaluated = new Set(courseStatus.evaluated);
+    const finished = new Set(courseStatus.finished);
+    const reviewedHr = new Set(courseStatus.hr);
+    const reviewedOther = new Set(courseStatus.noHr);
+    const stateOf = (id: string): State => {
+      const files = byId.get(id)?.certificates || [];
+      if (!files.some(isStatement)) return "none";
+      if (!evaluated.has(id)) return "unchecked";
+      if (!finished.has(id)) return "running";
+      const certs = onlyCerts(files);
+      if (certs.some((c) => `${c.course_name} ${c.file_name}`.includes("الموارد"))) return "done";
+      if (certs.length && reviewedHr.has(id)) return "done";
+      if (!certs.length || (certs.length === 1 && reviewedOther.has(id))) return "missing";
+      return "check";
+    };
     const make = (id: string, name: string, comp: string, group: string): Person => ({
+      statements: (byId.get(id)?.certificates || []).filter(isStatement),
+      state: stateOf(id),
       national_id: id,
       name,
       company: comp,
@@ -88,7 +126,7 @@ export default function Numbers() {
         .map((t) => make(t.national_id, t.trainee_name_ar, canonicalCompany(t.company_name), "")),
     ];
     return { people, ...companyNumbers(myTrainees, myRoster) };
-  }, [trainees, roster]);
+  }, [trainees, roster, courseStatus]);
 
   const inCompany = useMemo(
     () => data.people.filter((p) => company === "all" || p.company === company),
@@ -117,9 +155,10 @@ export default function Numbers() {
       if (status === "has" && !has) return false;
       if (status === "missing" && has) return false;
       if (review !== "all" && p.review !== review) return false;
+      if (state !== "all" && p.state !== state) return false;
       return !q || p.national_id.includes(q) || p.name.toLowerCase().includes(q);
     });
-  }, [inCompany, cert, status, search, review]);
+  }, [inCompany, cert, status, search, review, state]);
 
   const setTraineeReview = async (id: string, next: Review) => {
     setSaveError(null);
@@ -144,12 +183,14 @@ export default function Numbers() {
   const exportCsv = () => {
     const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
     const rows = [
-      ["الشركة", "الاسم", "رقم الهوية", "المجموعة", "عدد الشهادات", "الشهادات"],
+      ["الشركة", "الاسم", "رقم الهوية", "المجموعة", "الحالة", "عدد الإفادات", "عدد الشهادات", "الشهادات"],
       ...shown.map((p) => [
         p.company,
         p.name,
         p.national_id,
         p.group,
+        STATE[p.state].label,
+        String(p.statements.length),
         String(p.certs.length),
         p.certs.map((c) => c.title).join("، "),
       ]),
@@ -269,6 +310,24 @@ export default function Numbers() {
             </div>
             {saveError && <p role="alert" className="text-sm text-red-600">{saveError}</p>}
 
+            <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+              {(Object.keys(STATE) as State[]).map((key) => (
+                <button
+                  key={key}
+                  onClick={() => setState(state === key ? "all" : key)}
+                  aria-pressed={state === key}
+                  className={`rounded-2xl border p-3 text-right ${STATE[key].style} ${
+                    state === key ? "ring-2 ring-gold-500" : ""
+                  }`}
+                >
+                  <p className="text-xs font-semibold">{STATE[key].label}</p>
+                  <p className="text-2xl font-extrabold">
+                    {inCompany.filter((p) => p.state === key).length}
+                  </p>
+                </button>
+              ))}
+            </div>
+
             <div className={`${card} p-4 flex flex-col lg:flex-row lg:flex-wrap gap-3 lg:items-center`}>
               <select
                 aria-label="الشركة"
@@ -350,6 +409,8 @@ export default function Numbers() {
                       <th className="py-3 px-4">الاسم</th>
                       <th className="py-3 px-4">رقم الهوية</th>
                       <th className="py-3 px-4">الشركة</th>
+                      <th className="py-3 px-4">الحالة</th>
+                      <th className="py-3 px-4">الإفادات</th>
                       <th className="py-3 px-4">الشهادات</th>
                       <th className="py-3 px-4">المراجعة</th>
                     </tr>
@@ -365,6 +426,24 @@ export default function Numbers() {
                             {p.national_id}
                           </td>
                           <td className="py-2.5 px-4 text-gray-600">{p.company}</td>
+                          <td className="py-2.5 px-4">
+                            <span className={`text-xs font-semibold px-2 py-1 rounded-lg border whitespace-nowrap ${STATE[p.state].style}`}>
+                              {STATE[p.state].label}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 space-y-1">
+                            {p.statements.map((f, n) => (
+                              <div key={f.id} className="flex items-center gap-2">
+                                <span className="text-xs">إفادة {n + 1}</span>
+                                <a href={fileUrl(f.file_path)} target="_blank" rel="noopener noreferrer" title={f.file_name}>
+                                  <ExternalLink className="w-3.5 h-3.5 text-gray-600" />
+                                </a>
+                                <a href={fileUrl(f.file_path, true)} title="تحميل">
+                                  <Download className="w-3.5 h-3.5 text-gray-600" />
+                                </a>
+                              </div>
+                            ))}
+                          </td>
                           <td className="py-2.5 px-4 space-y-1">
                             {files.length === 0 && <span className="text-xs text-red-600">لا يوجد</span>}
                             {files.map((f) => (

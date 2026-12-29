@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { isAdminAuthenticated } from "@/lib/auth";
 import Numbers from "./numbers";
+// يُحمّل في الخادم فقط حتى لا تظهر أرقام الهوية في ملفات المتصفح العامة
+import courseStatus from "@/data/course-status.json";
 
 export default async function DashboardPage() {
   if (!(await isAdminAuthenticated())) redirect("/admin");
-  return <Numbers />;
+  return <Numbers courseStatus={courseStatus} />;
 }

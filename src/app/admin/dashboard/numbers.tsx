@@ -257,6 +257,16 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
           </div>
         ) : (
           <>
+            {/* تحديث الأرقام من القاعدة دون إعادة فتح الصفحة */}
+            <button
+              onClick={load}
+              disabled={loading}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-obsidian-950 text-gold-300 text-base font-bold shadow-sm hover:bg-obsidian-800 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-5 h-5 ${loading ? "animate-spin" : ""}`} />
+              {loading ? "جاري التحديث..." : "تحديث الصفحة"}
+            </button>
+
             {/* بطاقة لكل شركة، والضغط عليها يفلتر اللوحة */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {PAGES.map(([slug, name]) => {

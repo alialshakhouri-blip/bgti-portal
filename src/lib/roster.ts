@@ -14,6 +14,7 @@ import dongYeongRoster from "@/data/roster-dong-yeong.json";
 import wisonRoster from "@/data/roster-wison.json";
 import sepcoRoster from "@/data/roster-sepco.json";
 import saipemRoster from "@/data/roster-saipem.json";
+import dashboardList from "@/data/dashboard-list.json";
 import {
   AIC_NAME,
   ALFA_NAME,
@@ -76,7 +77,7 @@ export async function loadRoster(supabase: SupabaseClient): Promise<RosterRow[]>
       null,
   });
 
-  return [
+  const rows = [
     ...sinopec.map((r) => toRow(r, SINOPEC_NAME)),
     ...(hyundaiRoster as RawRow[]).map((r) => toRow(r, HYUNDAI_NAME)),
     ...(dayaRoster as RawRow[]).map((r) => toRow(r, "دايا")),
@@ -92,7 +93,13 @@ export async function loadRoster(supabase: SupabaseClient): Promise<RosterRow[]>
     ...(wisonRoster as RawRow[]).map((r) => toRow(r, WISON_NAME)),
     ...(sepcoRoster as RawRow[]).map((r) => toRow(r, SEPCO_NAME)),
     ...(saipemRoster as RawRow[]).map((r) => toRow(r, SAIPEM_NAME)),
-  ].sort((a, b) => (a.group_name || "").localeCompare(b.group_name || "") || a.name_ar.localeCompare(b.name_ar));
+  ];
+  // أسماء في ملفات المتابعة وليست في أي قائمة شركة: تُضاف حتى تُقبل ملفاتهم
+  const listed = new Set(rows.map((r) => r.national_id));
+  const extra = (dashboardList as (RawRow & { company: string })[])
+    .filter((r) => !listed.has(r.national_id))
+    .map((r) => toRow(r, r.company));
+  return [...rows, ...extra].sort((a, b) => (a.group_name || "").localeCompare(b.group_name || "") || a.name_ar.localeCompare(b.name_ar));
 }
 
 export function filterRoster(roster: RosterRow[], company: string | null): RosterRow[] {

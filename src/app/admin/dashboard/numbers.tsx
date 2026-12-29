@@ -8,13 +8,16 @@ import { AdminFile, useAdminData } from "../use-admin-data";
 import { CertificateBars, CompanyColumns, Donut } from "./charts";
 import { companyNumbers, CompanyNumbers } from "@/lib/company-stats";
 import { COMPANY_PAGES } from "@/lib/company-pages";
-import { canonicalCompany } from "@/lib/company";
 import { hasSubmitted, isStatement, onlyCerts } from "@/lib/statements";
 import { normalizeDigits } from "@/lib/utils";
 
-// اللوحة تعرض هذه الشركات فقط
-const PAGES = Object.entries(COMPANY_PAGES);
-const NAMES = PAGES.map(([, name]) => name);
+/** اسم من ملفات المتابعة (الإكسل)، وهي وحدها ما تعرضه اللوحة. */
+export interface ListRow {
+  national_id: string;
+  name_ar: string;
+  phone: string;
+  company: string;
+}
 
 const REVIEW = {
   pending: { label: "تحت المراجعة", style: "bg-amber-50 text-amber-700 border-amber-200" },
@@ -71,8 +74,14 @@ const percent = (n: CompanyNumbers) => (n.roster ? Math.round((n.sent / n.roster
 const fileUrl = (path: string, download?: boolean) =>
   `/api/admin/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
-export default function Numbers({ courseStatus }: { courseStatus: CourseStatus }) {
+export default function Numbers({ courseStatus, list }: { courseStatus: CourseStatus; list: ListRow[] }) {
   const { trainees, roster, loading, loaded, error, load } = useAdminData();
+  // الشركات الموجودة في ملفات المتابعة فقط
+  const PAGES = useMemo(
+    () => Object.entries(COMPANY_PAGES).filter(([, name]) => list.some((r) => r.company === name)),
+    [list]
+  );
+  const NAMES = useMemo(() => PAGES.map(([, name]) => name), [PAGES]);
   const [company, setCompany] = useState("all");
   const [cert, setCert] = useState("all");
   const [status, setStatus] = useState<"all" | "has" | "missing">("all");
@@ -82,11 +91,18 @@ export default function Numbers({ courseStatus }: { courseStatus: CourseStatus }
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const data = useMemo(() => {
-    const myRoster = roster.filter((r) => NAMES.includes(r.company));
+    const inPortal = new Map(roster.map((r) => [r.national_id, r]));
+    const myRoster = list.map((r) => ({
+      national_id: r.national_id,
+      name_ar: r.name_ar || inPortal.get(r.national_id)?.name_ar || "",
+      group_name: inPortal.get(r.national_id)?.group_name ?? null,
+      company: r.company,
+      phone: inPortal.get(r.national_id)?.phone || r.phone || null,
+    }));
     const companyOf = new Map(myRoster.map((r) => [r.national_id, r.company]));
-    const myTrainees = trainees.filter(
-      (t) => companyOf.has(t.national_id) || NAMES.includes(canonicalCompany(t.company_name))
-    );
+    const myTrainees = trainees
+      .filter((t) => companyOf.has(t.national_id))
+      .map((t) => ({ ...t, company_name: companyOf.get(t.national_id)! }));
     const byId = new Map(myTrainees.map((t) => [t.national_id, t]));
     const evaluated = new Set(courseStatus.evaluated);
     const finished = new Set(courseStatus.finished);
@@ -117,16 +133,9 @@ export default function Numbers({ courseStatus }: { courseStatus: CourseStatus }
       })(),
       certs: onlyCerts(byId.get(id)?.certificates).map((c) => ({ ...c, title: certName(c) })),
     });
-    const people = [
-      ...[...new Map(myRoster.map((r) => [r.national_id, r])).values()].map((r) =>
-        make(r.national_id, r.name_ar, r.company, r.group_name || "")
-      ),
-      ...myTrainees
-        .filter((t) => !companyOf.has(t.national_id))
-        .map((t) => make(t.national_id, t.trainee_name_ar, canonicalCompany(t.company_name), "")),
-    ];
+    const people = myRoster.map((r) => make(r.national_id, r.name_ar, r.company, r.group_name || ""));
     return { people, ...companyNumbers(myTrainees, myRoster) };
-  }, [trainees, roster, courseStatus]);
+  }, [trainees, roster, courseStatus, list]);
 
   const inCompany = useMemo(
     () => data.people.filter((p) => company === "all" || p.company === company),

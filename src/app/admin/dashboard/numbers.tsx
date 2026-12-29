@@ -74,6 +74,25 @@ const percent = (n: CompanyNumbers) => (n.roster ? Math.round((n.sent / n.roster
 const fileUrl = (path: string, download?: boolean) =>
   `/api/admin/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
+/** نسبة من لديهم إفادة من أصل الأسماء المعروضة. */
+function StatementRate({ people }: { people: Person[] }) {
+  const have = people.filter((p) => p.statements.length).length;
+  const rate = people.length ? Math.floor((have / people.length) * 100) : 0;
+  return (
+    <div className="space-y-1.5 mb-2">
+      <div className="flex items-baseline justify-between text-xs font-semibold text-sky-700">
+        <span>
+          اكتمال الإفادات: {have} من {people.length}
+        </span>
+        <span className="text-base font-extrabold">{rate}%</span>
+      </div>
+      <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+        <div className="h-full bg-sky-500" style={{ width: `${rate}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export default function Numbers({ courseStatus, list }: { courseStatus: CourseStatus; list: ListRow[] }) {
   const { trainees, roster, loading, loaded, error, load } = useAdminData();
   // الشركات الموجودة في ملفات المتابعة فقط
@@ -245,6 +264,7 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
                 const active = company === name;
                 return (
                   <div key={slug} className={`${card} p-4 ${active ? "ring-2 ring-gold-500" : ""}`}>
+                    <StatementRate people={data.people.filter((p) => p.company === name)} />
                     <button
                       onClick={() => setCompany(active ? "all" : name)}
                       aria-pressed={active}
@@ -279,6 +299,10 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
                   </div>
                 );
               })}
+            </div>
+
+            <div className={`${card} p-4`}>
+              <StatementRate people={inCompany} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">

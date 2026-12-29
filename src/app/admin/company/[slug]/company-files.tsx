@@ -207,6 +207,11 @@ export default function CompanyFiles({
 
   const [template, setTemplate] = useState<TemplateKey>("remaining");
 
+  // رفع برقم الهوية دون البحث في الجدول
+  const [uploadId, setUploadId] = useState("");
+  const typedId = normalizeDigits(uploadId).replace(/\D/g, "").slice(0, 10);
+  const target = typedId.length === 10 ? people.find((p) => p.national_id === typedId) : undefined;
+
   const sendWhatsapp = (person: Person) => {
     const link = whatsappLink(
       person.phone,
@@ -395,6 +400,38 @@ export default function CompanyFiles({
             ))}
           </select>
         </label>
+
+        {loaded && (
+          <div className="bg-white rounded-2xl border-2 border-gold-300 p-4 space-y-2 text-sm">
+            <p className="font-bold text-obsidian-900">رفع ملف برقم الهوية</p>
+            <input
+              aria-label="رقم الهوية للرفع"
+              inputMode="numeric"
+              dir="ltr"
+              value={uploadId}
+              onChange={(e) => setUploadId(e.target.value)}
+              placeholder="1XXXXXXXXX"
+              className="w-full sm:w-64 px-3 py-2 rounded-xl border border-gray-300 font-mono focus:outline-none focus:ring-2 focus:ring-gold-400"
+            />
+            {typedId.length === 10 &&
+              (target ? (
+                <>
+                  <p className="font-semibold text-emerald-700">
+                    {target.name} — لديه {target.certs.length} شهادة و{target.statements.length} إفادة
+                  </p>
+                  <RowUpload
+                    key={target.national_id}
+                    section={section}
+                    busy={busyId === target.national_id}
+                    disabled={busyId !== null}
+                    onUpload={(file, kind, course) => upload(target, file, kind, course)}
+                  />
+                </>
+              ) : (
+                <p className="text-red-600">هذه الهوية ليست في {company}.</p>
+              ))}
+          </div>
+        )}
 
         {message && (
           <div

@@ -46,6 +46,75 @@ const GROUPS = {
 } as const;
 type Group = keyof typeof GROUPS;
 
+// دورات تُختار عند رفع شهادة، حتى تتعرف اللوحة على الشهادة بدل اسم الملف العشوائي
+const COURSES = [
+  "إدارة الموارد البشرية",
+  "Effective communication skills in English",
+  "المبادئ الأساسية للإدارة المكتبية و السكرتارية",
+  "المهارات الاساسية في الاكسل",
+  "اساسيات اللحام بالقوس الكهربي",
+  "أساسيات الصيانة الميكانيكية",
+  "المهارات الأساسية في تمديد الأنابيب",
+  "السلامة والصحة المهنية وفقاً لمعايير الاوشا",
+];
+
+/** رفع ملف لمتدرب: تحدد نوعه (شهادة أو إفادة)، وللشهادة تحدد الدورة. */
+function RowUpload({
+  section,
+  busy,
+  disabled,
+  onUpload,
+}: {
+  section: Section;
+  busy: boolean;
+  disabled: boolean;
+  onUpload: (file: File, kind: Section, course: string) => void;
+}) {
+  const [picked, setPicked] = useState<Section | null>(null);
+  const [course, setCourse] = useState("");
+  const kind = picked ?? section;
+  const needsCourse = kind === "certs" && !course;
+  const field = "px-2 py-1 rounded-lg border border-gray-300 text-xs bg-white";
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      <select aria-label="نوع الملف" value={kind} onChange={(e) => setPicked(e.target.value as Section)} className={field}>
+        <option value="certs">شهادة</option>
+        <option value="statements">إفادة</option>
+      </select>
+      {kind === "certs" && (
+        <select aria-label="الدورة" value={course} onChange={(e) => setCourse(e.target.value)} className={`${field} max-w-[13rem]`}>
+          <option value="">اختر الدورة...</option>
+          {COURSES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      )}
+      <label
+        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gold-50 text-gold-700 border border-gold-300 text-xs font-semibold ${
+          disabled || needsCourse ? "opacity-50" : "cursor-pointer hover:bg-gold-100"
+        }`}
+      >
+        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+        {kind === "certs" ? "رفع شهادة" : "رفع إفادة"}
+        <input
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,.webp"
+          className="sr-only"
+          disabled={disabled || needsCourse}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) onUpload(file, kind, course);
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
 const fileUrl = (path: string, download?: boolean) =>
   `/api/admin/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
@@ -146,7 +215,38 @@ export default function CompanyFiles({
     if (link) window.open(link, "_blank", "noopener,noreferrer");
   };
 
-  const upload = async (person: Person, file: File) => {
+  const uploadCertificate = async (person: Person, file: File, course: string) => {
+    const post = async (url: string, body: object) => {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "تعذر رفع الشهادة.");
+      return data;
+    };
+    const urls = await post("/api/admin/import-upload-urls", {
+      items: [{ national_id: person.national_id, file_name: file.name }],
+    });
+    const target = urls.items[0];
+    const { error: upErr } = await getSupabaseBrowser()
+      .storage.from(BUCKET_NAME)
+      .uploadToSignedUrl(target.path, target.token, file, {
+        contentType: file.type || "application/octet-stream",
+      });
+    if (upErr) throw new Error(upErr.message);
+    const result = await post("/api/admin/import-commit", {
+      entries: [
+        { national_id: person.national_id, course_name: course, file_path: target.path, file_name: file.name },
+      ],
+    });
+    if (!result.saved) {
+      throw new Error(result.failed?.[0]?.reason || "هذه الشهادة موجودة من قبل.");
+    }
+  };
+
+  const upload = async (person: Person, file: File, kind: Section, course: string) => {
     setMessage(null);
     if (file.size > MAX_FILE_SIZE) {
       setMessage({ ok: false, text: "حجم الملف أكبر من 50 ميجابايت." });
@@ -154,6 +254,12 @@ export default function CompanyFiles({
     }
     setBusyId(person.national_id);
     try {
+      if (kind === "certs") {
+        await uploadCertificate(person, file, course);
+        setMessage({ ok: true, text: `تم رفع شهادة ${person.name}.` });
+        await load();
+        return;
+      }
       const call = async (method: string, body: object) => {
         const res = await fetch("/api/admin/statements", {
           method,
@@ -399,31 +505,12 @@ export default function CompanyFiles({
                             )}
                           </div>
                         ))}
-                        {section === "statements" && (
-                          <label
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gold-50 text-gold-700 border border-gold-300 text-xs font-semibold ${
-                              busyId ? "opacity-50" : "cursor-pointer hover:bg-gold-100"
-                            }`}
-                          >
-                            {busyId === p.national_id ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Upload className="w-3.5 h-3.5" />
-                            )}
-                            رفع إفادة
-                            <input
-                              type="file"
-                              accept=".pdf,.png,.jpg,.jpeg,.webp"
-                              className="sr-only"
-                              disabled={busyId !== null}
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                e.target.value = "";
-                                if (file) upload(p, file);
-                              }}
-                            />
-                          </label>
-                        )}
+                        <RowUpload
+                          section={section}
+                          busy={busyId === p.national_id}
+                          disabled={busyId !== null}
+                          onUpload={(file, kind, course) => upload(p, file, kind, course)}
+                        />
                       </td>
                     </tr>
                   ))}

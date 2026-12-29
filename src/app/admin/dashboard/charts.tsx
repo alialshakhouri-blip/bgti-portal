@@ -3,7 +3,7 @@
 import React from "react";
 
 /** لون ثابت لكل شركة في كل الرسوم. */
-export const COMPANY_COLORS = ["#2563eb", "#d97706", "#0d9488"];
+export const COMPANY_COLORS = ["#2563eb", "#d97706", "#0d9488", "#7c3aed"];
 const SENT = "#059669";
 const REST = "#e5e7eb";
 

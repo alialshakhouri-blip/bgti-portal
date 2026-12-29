@@ -13,7 +13,7 @@ import { hasSubmitted, onlyCerts } from "@/lib/statements";
 import { normalizeDigits } from "@/lib/utils";
 
 // اللوحة تعرض هذه الشركات فقط
-const PAGES = Object.entries(COMPANY_PAGES).filter(([slug]) => slug !== "shinbo");
+const PAGES = Object.entries(COMPANY_PAGES);
 const NAMES = PAGES.map(([, name]) => name);
 
 const REVIEW = {
@@ -177,7 +177,7 @@ export default function Numbers() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FA]">
-      <AdminHeader title="متابعة دايا واليكو" current="/admin/dashboard" />
+      <AdminHeader title="متابعة العربية وساينوبك وشينبو" current="/admin/dashboard" />
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
         {error ? (
@@ -189,7 +189,7 @@ export default function Numbers() {
         ) : (
           <>
             {/* بطاقة لكل شركة، والضغط عليها يفلتر اللوحة */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {PAGES.map(([slug, name]) => {
                 const n = data.companies.find((c) => c.company === name);
                 const active = company === name;
@@ -276,7 +276,7 @@ export default function Numbers() {
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
               >
-                <option value="all">دايا واليكو</option>
+                <option value="all">كل الشركات المتابعة</option>
                 {NAMES.map((n) => (
                   <option key={n} value={n}>
                     {n}

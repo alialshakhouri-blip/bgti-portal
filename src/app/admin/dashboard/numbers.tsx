@@ -93,6 +93,110 @@ function StatementRate({ people }: { people: Person[] }) {
   );
 }
 
+const KINDS = { all: "الكل", statements: "الإفادات", certs: "الشهادات" } as const;
+type Kind = keyof typeof KINDS;
+
+/** تنزيل ملفات شركة واحدة في ZIP، مجلد لكل متدرب. يُبنى في المتصفح بروابط موقّعة. */
+function CompanyDownload({ company, people }: { company: string; people: Person[] }) {
+  const [kind, setKind] = useState<Kind>("all");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const clean = (v: string) => v.replace(/[\\/:*?"<>|]+/g, " ").trim();
+
+  const download = async () => {
+    const jobs: { path: string; name: string }[] = [];
+    for (const p of people) {
+      const folder = clean(`${p.national_id} - ${p.name}`);
+      const add = (files: AdminFile[], label: string) =>
+        files.forEach((f, i) => {
+          const ext = f.file_path.split(".").pop() || "pdf";
+          jobs.push({ path: f.file_path, name: `${folder}/${label} ${i + 1}.${ext}` });
+        });
+      if (kind !== "certs") add(p.statements, "إفادة");
+      if (kind !== "statements") add(p.certs, "شهادة");
+    }
+    if (!jobs.length) {
+      setMessage("لا توجد ملفات للتنزيل.");
+      return;
+    }
+    setMessage(null);
+    setBusy("تجهيز...");
+    try {
+      const JSZip = (await import("jszip")).default;
+      const zip = new JSZip();
+      const urls = new Map<string, string>();
+      for (let i = 0; i < jobs.length; i += 100) {
+        const res = await fetch("/api/admin/signed-urls", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paths: jobs.slice(i, i + 100).map((j) => j.path) }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "تعذر تجهيز الروابط.");
+        for (const u of data.urls as { path: string; url: string }[]) urls.set(u.path, u.url);
+      }
+      const queue = [...jobs];
+      let done = 0;
+      let failed = 0;
+      const worker = async () => {
+        for (let job = queue.shift(); job; job = queue.shift()) {
+          try {
+            const res = await fetch(urls.get(job.path)!);
+            if (!res.ok) throw new Error();
+            zip.file(job.name, await res.arrayBuffer());
+          } catch {
+            failed++;
+          }
+          setBusy(`${++done} / ${jobs.length}`);
+        }
+      };
+      await Promise.all(Array.from({ length: 6 }, worker));
+      setBusy("ضغط الملفات...");
+      const url = URL.createObjectURL(await zip.generateAsync({ type: "blob", compression: "STORE" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${clean(company)} - ${KINDS[kind]} - ${new Date().toISOString().slice(0, 10)}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setMessage(failed ? `تعذر تنزيل ${failed} ملف.` : `تم: ${jobs.length} ملف في مجلد التنزيلات.`);
+    } catch (e) {
+      setMessage(e instanceof Error && e.message ? e.message : "تعذر التنزيل.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="mt-3 space-y-1.5">
+      <div className="flex gap-2">
+        <select
+          aria-label={`نوع ملفات ${company}`}
+          value={kind}
+          disabled={!!busy}
+          onChange={(e) => setKind(e.target.value as Kind)}
+          className={`${select} flex-1 min-w-0`}
+        >
+          {(Object.keys(KINDS) as Kind[]).map((k) => (
+            <option key={k} value={k}>
+              {KINDS[k]}
+            </option>
+          ))}
+        </select>
+        <button
+          onClick={download}
+          disabled={!!busy}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          {busy || "تنزيل"}
+        </button>
+      </div>
+      {message && <p className="text-xs text-gray-600">{message}</p>}
+    </div>
+  );
+}
+
 export default function Numbers({ courseStatus, list }: { courseStatus: CourseStatus; list: ListRow[] }) {
   const { trainees, roster, loading, loaded, error, load } = useAdminData();
   // الشركات الموجودة في ملفات المتابعة فقط
@@ -306,6 +410,7 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
                     >
                       صفحة الشهادات والإفادات
                     </Link>
+                    <CompanyDownload company={name} people={data.people.filter((p) => p.company === name)} />
                   </div>
                 );
               })}

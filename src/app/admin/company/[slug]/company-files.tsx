@@ -37,10 +37,29 @@ interface Person {
   statements: AdminFile[];
 }
 
+// ترتيب الصفحة: من نكلمه أولاً، ومن دورته سارية في الأسفل
+const GROUPS = {
+  due: { order: 0, label: "خلص وما أرسل — كلّمه", style: "bg-red-50 text-red-700 border-red-200" },
+  sent: { order: 1, label: "أرسل شهادة", style: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  unknown: { order: 2, label: "دورته لم تُفحص", style: "bg-gray-50 text-gray-600 border-gray-200" },
+  running: { order: 3, label: "دورته سارية", style: "bg-sky-50 text-sky-700 border-sky-200" },
+} as const;
+type Group = keyof typeof GROUPS;
+
 const fileUrl = (path: string, download?: boolean) =>
   `/api/admin/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
-export default function CompanyFiles({ slug, company }: { slug: string; company: string }) {
+export default function CompanyFiles({
+  slug,
+  company,
+  evaluated,
+  required,
+}: {
+  slug: string;
+  company: string;
+  evaluated: string[];
+  required: string[];
+}) {
   const { trainees, roster, loading, loaded, error, load } = useAdminData();
   const [section, setSection] = useState<Section>("certs");
   const [search, setSearch] = useState("");
@@ -90,9 +109,22 @@ export default function CompanyFiles({ slug, company }: { slug: string; company:
     [people]
   );
 
+  const groupOf = useMemo(() => {
+    const checked = new Set(evaluated);
+    const due = new Set(required);
+    return new Map<string, Group>(
+      people.map((p) => {
+        const id = p.national_id;
+        if (p.certs.length) return [id, "sent"];
+        if (due.has(id)) return [id, "due"];
+        return [id, checked.has(id) ? "running" : "unknown"];
+      })
+    );
+  }, [people, evaluated, required]);
+
   const shown = useMemo(() => {
     const q = normalizeDigits(search).toLowerCase();
-    return people.filter(
+    const list = people.filter(
       (p) =>
         (!onlyWithFiles || p[section].length > 0) &&
         (!q ||
@@ -100,7 +132,9 @@ export default function CompanyFiles({ slug, company }: { slug: string; company:
           p.name.toLowerCase().includes(q) ||
           p.group.toLowerCase().includes(q))
     );
-  }, [people, search, onlyWithFiles, section]);
+    const rank = (p: Person) => GROUPS[groupOf.get(p.national_id)!].order;
+    return list.sort((a, b) => rank(a) - rank(b));
+  }, [people, search, onlyWithFiles, section, groupOf]);
 
   const [template, setTemplate] = useState<TemplateKey>("remaining");
 
@@ -269,6 +303,19 @@ export default function CompanyFiles({ slug, company }: { slug: string; company:
           </div>
         )}
 
+        {loaded && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {(Object.keys(GROUPS) as Group[]).map((key) => (
+              <div key={key} className={`rounded-2xl border p-3 ${GROUPS[key].style}`}>
+                <p className="text-xs font-semibold">{GROUPS[key].label}</p>
+                <p className="text-2xl font-extrabold">
+                  {people.filter((p) => groupOf.get(p.national_id) === key).length}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
           {error ? (
             <div className="p-8 text-center text-red-600 text-sm">{error}</div>
@@ -296,6 +343,11 @@ export default function CompanyFiles({ slug, company }: { slug: string; company:
                       <td className="py-3 px-4 text-gray-500">{i + 1}</td>
                       <td className="py-3 px-4 font-semibold text-obsidian-900">
                         {p.name}
+                        <span
+                          className={`block w-fit mt-1 px-2 py-0.5 rounded-lg border text-[11px] ${GROUPS[groupOf.get(p.national_id)!].style}`}
+                        >
+                          {GROUPS[groupOf.get(p.national_id)!].label}
+                        </span>
                         <div className="mt-1">
                           <button
                             onClick={() => sendWhatsapp(p)}

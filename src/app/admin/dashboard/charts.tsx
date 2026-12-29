@@ -61,9 +61,9 @@ export function CompanyColumns({
   return (
     <div className={`${card} lg:col-span-2 flex flex-col gap-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-obsidian-900">المتدربون ومن أرسل لكل شركة</h3>
+        <h3 className="text-sm font-bold text-obsidian-900">من خلص دورة ومن أرسل لكل شركة</h3>
         <div className="flex gap-4 text-xs text-gray-600">
-          <Legend color="#9ca3af" label="المتدربون" />
+          <Legend color="#9ca3af" label="خلصوا دورة" />
           <Legend color={SENT} label="أرسل" />
         </div>
       </div>

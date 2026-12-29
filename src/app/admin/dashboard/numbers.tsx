@@ -42,6 +42,7 @@ export interface CourseStatus {
   finished: string[]; // خلصوا دورة الموارد البشرية
   hr: string[]; // روجعت ملفاتهم ووُجدت الشهادة
   noHr: string[]; // روجع ملفهم الوحيد وليس شهادة الموارد البشرية
+  required: string[]; // خلصوا دورة واحدة على الأقل، فالمطلوب منهم إرسال الشهادة
 }
 
 /** اسم الشهادة بدون أرقام الهوية وترقيم النسخ، حتى تتجمع ملفات الدورة الواحدة. */
@@ -70,7 +71,6 @@ interface Person {
 const card = "bg-white rounded-2xl border border-gray-200 shadow-sm";
 const select =
   "px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gold-400";
-const percent = (n: CompanyNumbers) => (n.roster ? Math.round((n.sent / n.roster) * 100) : 0);
 const fileUrl = (path: string, download?: boolean) =>
   `/api/admin/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
@@ -197,6 +197,18 @@ function CompanyDownload({ company, people }: { company: string; people: Person[
   );
 }
 
+/** النسبة على من خلص دورة فقط؛ من لم يخلص لا شهادة عليه. */
+function certificateRate(people: Person[], required: Set<string>) {
+  const due = people.filter((p) => required.has(p.national_id));
+  const sent = due.filter((p) => p.certs.length).length;
+  return {
+    due: due.length,
+    sent,
+    excluded: people.length - due.length,
+    rate: due.length ? Math.floor((sent / due.length) * 100) : 0,
+  };
+}
+
 export default function Numbers({ courseStatus, list }: { courseStatus: CourseStatus; list: ListRow[] }) {
   const { trainees, roster, loading, loaded, error, load } = useAdminData();
   // الشركات الموجودة في ملفات المتابعة فقط
@@ -306,6 +318,9 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
     await load();
   };
 
+  const required = useMemo(() => new Set(courseStatus.required), [courseStatus]);
+  const overall = certificateRate(inCompany, required);
+
   const summary = company === "all" ? data.total : data.companies.find((c) => c.company === company);
   const withCert =
     cert === "all"
@@ -340,9 +355,9 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
 
   const kpis = summary
     ? [
-        { label: "المتدربون", value: summary.roster },
-        { label: "أرسل", value: summary.sent, color: "text-emerald-700" },
-        { label: "لم يرسل", value: summary.notSent, color: "text-red-600" },
+        { label: "مطلوب منهم", value: overall.due },
+        { label: "أرسل", value: overall.sent, color: "text-emerald-700" },
+        { label: "لم يرسل", value: overall.due - overall.sent, color: "text-red-600" },
         { label: "الشهادات", value: summary.certs },
         { label: "الإفادات", value: summary.statements },
       ]
@@ -374,7 +389,7 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
             {/* بطاقة لكل شركة، والضغط عليها يفلتر اللوحة */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {PAGES.map(([slug, name]) => {
-                const n = data.companies.find((c) => c.company === name);
+                const r = certificateRate(data.people.filter((p) => p.company === name), required);
                 const active = company === name;
                 return (
                   <div key={slug} className={`${card} p-4 ${active ? "ring-2 ring-gold-500" : ""}`}>
@@ -386,23 +401,15 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
                     >
                       <div className="flex items-baseline justify-between">
                         <span className="text-base font-bold text-obsidian-900">{name}</span>
-                        <span className="text-2xl font-extrabold text-gold-700">
-                          {n ? percent(n) : 0}%
-                        </span>
+                        <span className="text-2xl font-extrabold text-gold-700">{r.rate}%</span>
                       </div>
                       <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                        <div
-                          className="h-full bg-emerald-500"
-                          style={{ width: `${n ? percent(n) : 0}%` }}
-                        />
+                        <div className="h-full bg-emerald-500" style={{ width: `${r.rate}%` }} />
                       </div>
-                      <p className="text-xs text-gray-500">
-                        أرسل {n?.sent ?? 0} من {n?.roster ?? 0}
-                      </p>
                       <p className="text-xs font-semibold text-emerald-700">
-                        من أصحاب الجوال الصالح: {n?.sentWithPhone ?? 0} من {n?.phones ?? 0} (
-                        {n?.phones ? Math.round((n.sentWithPhone / n.phones) * 100) : 0}%)
+                        أرسل {r.sent} من {r.due} خلصوا دورة
                       </p>
+                      <p className="text-xs text-gray-500">غير محسوبين (ما خلصوا أو بلا إفادة): {r.excluded}</p>
                     </button>
                     <Link
                       href={`/admin/company/${slug}`}
@@ -421,11 +428,11 @@ export default function Numbers({ courseStatus, list }: { courseStatus: CourseSt
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-              <Donut sent={summary?.sent ?? 0} total={summary?.roster ?? 0} />
+              <Donut sent={overall.sent} total={overall.due} />
               <CompanyColumns
                 data={NAMES.map((name) => {
-                  const n = data.companies.find((c) => c.company === name);
-                  return { name, roster: n?.roster ?? 0, sent: n?.sent ?? 0 };
+                  const r = certificateRate(data.people.filter((p) => p.company === name), required);
+                  return { name, roster: r.due, sent: r.sent };
                 })}
               />
             </div>
